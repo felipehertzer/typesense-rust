@@ -1,0 +1,61 @@
+{"body_hex": "20", "what": "[json.exception.parse_error.101] parse error at line 1, column 2: syntax error while parsing value - unexpected end of input; expected '[', '{', or a literal"}
+{"body_hex": "7b", "what": "[json.exception.parse_error.101] parse error at line 1, column 2: syntax error while parsing object key - unexpected end of input; expected string literal"}
+{"body_hex": "7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 1: syntax error while parsing value - unexpected '}'; expected '[', '{', or a literal"}
+{"body_hex": "5b", "what": "[json.exception.parse_error.101] parse error at line 1, column 2: syntax error while parsing value - unexpected end of input; expected '[', '{', or a literal"}
+{"body_hex": "5d", "what": "[json.exception.parse_error.101] parse error at line 1, column 1: syntax error while parsing value - unexpected ']'; expected '[', '{', or a literal"}
+{"body_hex": "7b226122", "what": "[json.exception.parse_error.101] parse error at line 1, column 5: syntax error while parsing object separator - unexpected end of input; expected ':'"}
+{"body_hex": "7b2261223a", "what": "[json.exception.parse_error.101] parse error at line 1, column 6: syntax error while parsing value - unexpected end of input; expected '[', '{', or a literal"}
+{"body_hex": "7b2261223a31", "what": "[json.exception.parse_error.101] parse error at line 1, column 7: syntax error while parsing object - unexpected end of input; expected '}'"}
+{"body_hex": "7b2261223a312c7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 8: syntax error while parsing object key - unexpected '}'; expected string literal"}
+{"body_hex": "7b22612220317d", "what": "[json.exception.parse_error.101] parse error at line 1, column 6: syntax error while parsing object separator - unexpected number literal; expected ':'"}
+{"body_hex": "7b613a317d", "what": "[json.exception.parse_error.101] parse error at line 1, column 2: syntax error while parsing object key - invalid literal; last read: '{a'; expected string literal"}
+{"body_hex": "7b2761273a317d", "what": "[json.exception.parse_error.101] parse error at line 1, column 2: syntax error while parsing object key - invalid literal; last read: '{''; expected string literal"}
+{"body_hex": "6e756c", "what": "[json.exception.parse_error.101] parse error at line 1, column 4: syntax error while parsing value - invalid literal; last read: 'nul'"}
+{"body_hex": "747275", "what": "[json.exception.parse_error.101] parse error at line 1, column 4: syntax error while parsing value - invalid literal; last read: 'tru'"}
+{"body_hex": "66616c73", "what": "[json.exception.parse_error.101] parse error at line 1, column 5: syntax error while parsing value - invalid literal; last read: 'fals'"}
+{"body_hex": "7b2261223a7472757d", "what": "[json.exception.parse_error.101] parse error at line 1, column 9: syntax error while parsing value - invalid literal; last read: '\"a\":tru}'"}
+{"body_hex": "7b2261223a6e756c787d", "what": "[json.exception.parse_error.101] parse error at line 1, column 9: syntax error while parsing value - invalid literal; last read: '\"a\":nulx'"}
+{"body_hex": "7b2261223a30317d", "what": "[json.exception.parse_error.101] parse error at line 1, column 7: syntax error while parsing object - unexpected number literal; expected '}'"}
+{"body_hex": "7b2261223a2d7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 7: syntax error while parsing value - invalid number; expected digit after '-'; last read: '-}'"}
+{"body_hex": "7b2261223a2d617d", "what": "[json.exception.parse_error.101] parse error at line 1, column 7: syntax error while parsing value - invalid number; expected digit after '-'; last read: '-a'"}
+{"body_hex": "7b2261223a312e7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 8: syntax error while parsing value - invalid number; expected digit after '.'; last read: '1.}'"}
+{"body_hex": "7b2261223a312e65317d", "what": "[json.exception.parse_error.101] parse error at line 1, column 8: syntax error while parsing value - invalid number; expected digit after '.'; last read: '1.e'"}
+{"body_hex": "7b2261223a31657d", "what": "[json.exception.parse_error.101] parse error at line 1, column 8: syntax error while parsing value - invalid number; expected '+', '-', or digit after exponent; last read: '1e}'"}
+{"body_hex": "7b2261223a31652b7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 9: syntax error while parsing value - invalid number; expected digit after exponent sign; last read: '1e+}'"}
+{"body_hex": "7b2261223a2e357d", "what": "[json.exception.parse_error.101] parse error at line 1, column 6: syntax error while parsing value - invalid literal; last read: '\"a\":.'"}
+{"body_hex": "7b2261223a2b317d", "what": "[json.exception.parse_error.101] parse error at line 1, column 6: syntax error while parsing value - invalid literal; last read: '\"a\":+'"}
+{"body_hex": "7b2261223a225c78227d", "what": "[json.exception.parse_error.101] parse error at line 1, column 8: syntax error while parsing value - invalid string: forbidden character after backslash; last read: '\"\\x'"}
+{"body_hex": "7b2261223a225c753132227d", "what": "[json.exception.parse_error.101] parse error at line 1, column 11: syntax error while parsing value - invalid string: '\\u' must be followed by 4 hex digits; last read: '\"\\u12\"'"}
+{"body_hex": "7b2261223a225c7531327a7a227d", "what": "[json.exception.parse_error.101] parse error at line 1, column 11: syntax error while parsing value - invalid string: '\\u' must be followed by 4 hex digits; last read: '\"\\u12z'"}
+{"body_hex": "7b2261223a225c7564383030227d", "what": "[json.exception.parse_error.101] parse error at line 1, column 13: syntax error while parsing value - invalid string: surrogate U+D800..U+DBFF must be followed by U+DC00..U+DFFF; last read: '\"\\ud800\"'"}
+{"body_hex": "7b2261223a225c75643830305c7530303431227d", "what": "[json.exception.parse_error.101] parse error at line 1, column 18: syntax error while parsing value - invalid string: surrogate U+D800..U+DBFF must be followed by U+DC00..U+DFFF; last read: '\"\\ud800\\u0041'"}
+{"body_hex": "7b2261223a225c7564633030227d", "what": "[json.exception.parse_error.101] parse error at line 1, column 12: syntax error while parsing value - invalid string: surrogate U+DC00..U+DFFF must follow U+D800..U+DBFF; last read: '\"\\udc00'"}
+{"body_hex": "7b2261223a227461620968657265227d", "what": "[json.exception.parse_error.101] parse error at line 1, column 10: syntax error while parsing value - invalid string: control character U+0009 (HT) must be escaped to \\u0009 or \\t; last read: '\"tab<U+0009>'"}
+{"body_hex": "7b2261223a2201227d", "what": "[json.exception.parse_error.101] parse error at line 1, column 7: syntax error while parsing value - invalid string: control character U+0001 (SOH) must be escaped to \\u0001; last read: '\"<U+0001>'"}
+{"body_hex": "7b2261223a221f227d", "what": "[json.exception.parse_error.101] parse error at line 1, column 7: syntax error while parsing value - invalid string: control character U+001F (US) must be escaped to \\u001F; last read: '\"<U+001F>'"}
+{"body_hex": "7b2261223a227f227d", "what": null}
+{"body_hex": "7b2261223a22ff227d", "what": null}
+{"body_hex": "7b2261223a22c328227d", "what": null}
+{"body_hex": "7b2261223a22e282227d", "what": null}
+{"body_hex": "7b2261223a22f09f98227d", "what": null}
+{"body_hex": "7b2261223a226f70656e", "what": "[json.exception.parse_error.101] parse error at line 1, column 11: syntax error while parsing value - invalid string: missing closing quote; last read: '\"open'"}
+{"body_hex": "efbbbf7b226964223a22626f6d222c226e223a317d", "what": null}
+{"body_hex": "efbbbf", "what": "[json.exception.parse_error.101] parse error at line 1, column 4: syntax error while parsing value - unexpected end of input; expected '[', '{', or a literal"}
+{"body_hex": "7b2261223a317d006a756e6b", "what": null}
+{"body_hex": "7b2261223a317d2078", "what": "[json.exception.parse_error.101] parse error at line 1, column 9: syntax error while parsing value - invalid literal; last read: '1} x'; expected end of input"}
+{"body_hex": "7b2261223a317d7b7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 8: syntax error while parsing value - unexpected '{'; expected end of input"}
+{"body_hex": "5b312c325d", "what": null}
+{"body_hex": "313233", "what": null}
+{"body_hex": "2273747222", "what": null}
+{"body_hex": "6e756c6c", "what": null}
+{"body_hex": "7b2261223a31653939397d", "what": "[json.exception.out_of_range.406] number overflow parsing '1e999'"}
+{"body_hex": "7b2261223a2d31653939397d", "what": "[json.exception.out_of_range.406] number overflow parsing '-1e999'"}
+{"body_hex": "2f2a2063202a2f207b7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 1: syntax error while parsing value - invalid literal; last read: '/'"}
+{"body_hex": "7b2261223a5b312c322c5d7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 11: syntax error while parsing value - unexpected ']'; expected '[', '{', or a literal"}
+{"body_hex": "7b2261223a5b3120325d7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 9: syntax error while parsing array - unexpected number literal; expected ']'"}
+{"body_hex": "7b2261223a7b2262223a7d7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 11: syntax error while parsing value - unexpected '}'; expected '[', '{', or a literal"}
+{"body_hex": "7b2261223a317d7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 8: syntax error while parsing value - unexpected '}'; expected end of input"}
+{"body_hex": "7b22e282ac223a3f7d", "what": "[json.exception.parse_error.101] parse error at line 1, column 8: syntax error while parsing value - invalid literal; last read: '\"€\":?'"}
+{"body_hex": "7b2261223a22c3a9c3a92220787d", "what": "[json.exception.parse_error.101] parse error at line 1, column 13: syntax error while parsing object - invalid literal; last read: '\"éé\" x'; expected '}'"}
+{"body_hex": "7b226964223a226e656730222c226e223a2d307d", "what": null}
+{"body_hex": "7b226964223a22626967222c2278223a31383434363734343037333730393535313631367d", "what": null}

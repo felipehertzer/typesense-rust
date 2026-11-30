@@ -2471,6 +2471,41 @@ mod tests {
         std::fs::remove_dir_all(&root).expect("cleanup");
     }
 
+    /// `PATCH …/documents?filter_by=` answers as v31 31.0.rc25 does: a body that does not parse gets nlohmann's own
+    /// text after "Bad JSON: ", one that is not an object (nor null) gets "Bad request." when a document matches
+    /// and changes nothing, and with no match the body is not looked at.
+    #[test]
+    fn a_filtered_update_answers_bad_bodies_as_v31() {
+        let root = std::env::temp_dir().join(format!("ts-engine-update-bad-body-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let store = Arc::new(Store::open(&root.join("db"), &ts_store::StoreOptions::default()).expect("store"));
+        let m = CollectionManager::open(store, Some(&root)).expect("open");
+        m.create(json!({"name": "c", "fields": [{"name": "t", "type": "string"}, {"name": "n", "type": "int32"}]}))
+            .expect("create");
+        let c = m.get("c").expect("collection");
+        let mut lines =
+            vec![json!({"id": "1", "t": "x", "n": 1}).to_string(), json!({"id": "2", "t": "y", "n": 2}).to_string()];
+        c.add_many(&mut lines, "", &ImportOptions::new(IndexOperation::parse("create")), &m);
+        let update = |filter: &str, body: &str| c.update_matching_filter(filter, body, "", true, 40, &m);
+        let e = update("n:>0", "{\"t\":").expect_err("does not parse");
+        assert_eq!(
+            (e.code, e.message.as_str()),
+            (
+                400,
+                "Bad JSON: [json.exception.parse_error.101] parse error at line 1, column 6: syntax error while parsing value - unexpected end of input; expected '[', '{', or a literal"
+            )
+        );
+        for body in ["[1,2]", "123", "\"t\""] {
+            let e = update("n:>0", body).expect_err("not an object");
+            assert_eq!((e.code, e.message.as_str()), (400, "Bad request."), "{body}");
+            assert_eq!(update("n:>5", body).expect("no match")["num_updated"], json!(0), "{body}");
+        }
+        assert_eq!(c.get("1").expect("doc")["t"], json!("x"), "nothing written");
+        assert_eq!(update("n:>0", "null").expect("null is an object")["num_updated"], json!(2));
+        drop(m);
+        std::fs::remove_dir_all(&root).expect("cleanup");
+    }
+
     /// An alter writes the index out before it answers: right after it the snapshot is the altered index, and a
     /// start loads it (the field rebuilt with its new definition), without going back to the store.
     #[test]

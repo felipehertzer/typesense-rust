@@ -2953,13 +2953,14 @@ impl Collection {
                 .filter_map(id_of)
                 .collect()
         };
-        // v31 sets `update_document["id"]` on the parsed body: null becomes an object. Deviation: any other
-        // non-object throws nlohmann's type_error out of the write handler; here it is the import's 400.
+        // v31 sets `update_document["id"]` on the parsed body for each matched document: null becomes an object,
+        // any other non-object throws nlohmann's type_error at the first one, before any write, and the batched
+        // indexer answers the throw with its own 400 (batched_indexer.cpp:328).
         let update = match update {
             Value::Object(m) => m,
             Value::Null => Map::new(),
             _ if ids.is_empty() => Map::new(),
-            _ => return Err(ApiError::bad_request("Bad JSON: not a properly formed document.")),
+            _ => return Err(ApiError::bad_request("Bad request.")),
         };
         let opts = ImportOptions {
             operation: IndexOperation::Update,

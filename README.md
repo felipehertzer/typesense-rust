@@ -65,7 +65,7 @@ cargo test --workspace
 - **Typesense's C++ suite.** 1,611 of its 1,800 tests are ported and pass. The other 189 test C++ internals that have
   no counterpart here, such as the ART tree or `spp` hash maps; the behaviour they pin down was checked against v31
   directly.
-- **This server's own tests.** 469 unit and integration tests.
+- **This server's own tests.** 471 unit and integration tests.
 - **Regenerating the port.** `crates/ts-v31-tests` is generated from Typesense's `test/*.cpp` by `port.py` plus the
   hand edits in `hand/`, so regenerating it needs a Typesense checkout:
 
@@ -160,7 +160,8 @@ processes), with the same results on both servers:
 
 ## Differences from Typesense v31
 
-Routes, parameters, response shapes and error messages are Typesense's. The differences fall into four groups.
+Routes, parameters, response shapes and error messages are Typesense's, including the JSON parser's own wording for
+a body that does not parse. The differences fall into five groups.
 
 **Exact where v31 approximates.**
 
@@ -206,8 +207,9 @@ Routes, parameters, response shapes and error messages are Typesense's. The diff
 - Accent folding for the `es`, `pt`, `fr`, `it` and `ca` locales. Each field of a multi-field query is tokenized and
   stemmed with its own settings.
 
-**Not the same yet.**
+**Different on purpose.**
 
-- Errors for malformed JSON bodies are worded differently (v31's texts come from its JSON parser).
-- `write-priority-max-percentage` is accepted but has no effect: writes never wait behind searches here.
-- On Linux the memory metrics come from jemalloc as in v31, but `resident` is the process's resident size.
+- `write-priority-max-percentage` is accepted and checked but has no effect: searches read a copy of the index that
+  writes never change, so writes never hold searches back and there is nothing to limit.
+- On Linux the memory metrics come from jemalloc as in v31, but `resident` is the process's resident size: jemalloc's
+  figure counts pages it reserved but never touched and leaves out the memory-mapped index files.
