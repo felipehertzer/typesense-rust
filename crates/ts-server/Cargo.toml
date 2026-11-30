@@ -1,0 +1,48 @@
+[package]
+name = "ts-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "typesense-server"
+path = "src/main.rs"
+
+[dependencies]
+flate2.workspace = true
+anyhow.workspace = true
+axum = { version = "0.8.9", features = ["http2"] }
+bytes = "1.12.2"
+libc = "0.2.191"
+regex.workspace = true
+roaring.workspace = true
+serde_json.workspace = true
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "sync", "signal", "time"] }
+tokio-stream = "0.1.18"
+ts-auth = { path = "../ts-auth" }
+ts-cluster = { path = "../ts-cluster" }
+ts-embed = { path = "../ts-embed" }
+ts-engine = { path = "../ts-engine" }
+ts-index = { path = "../ts-index" }
+rayon.workspace = true
+ts-json = { path = "../ts-json" }
+ts-query = { path = "../ts-query" }
+ts-schema = { path = "../ts-schema" }
+ts-store = { path = "../ts-store" }
+ureq.workspace = true
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12", "logging"] }
+rustls-pki-types = { version = "1.16.0", features = ["std"] }
+
+# Linux: jemalloc for the whole process (Rust, RocksDB, ONNX Runtime), as v31 links it, with its background purge
+# threads and statistics (`metrics`: /metrics.json, the purge when memory runs out). Against glibc's malloc on a
+# 400k-document import and the load test's reads: 32% less CPU importing, 29% less reading, peak RSS +19%.
+[target.'cfg(target_os = "linux")'.dependencies]
+tikv-jemallocator = { version = "0.7.0", features = ["override_allocator_on_supported_platforms", "background_threads", "stats"] }
+tikv-jemalloc-sys = { version = "0.7.1", features = ["stats"] }
+
+[lints]
+workspace = true

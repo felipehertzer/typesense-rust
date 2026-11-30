@@ -1,0 +1,99 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "tools/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+
+# Static analysis past clippy's defaults (clippy must pass with no warning): every `unsafe` says why it is sound,
+# and the wasted work and suspicious code clippy's other groups find where they find real cases.
+# Left out, with why:
+# - `suspicious_operation_groupings`: its 4 hits are right;
+# - `naive_bytecount`: its fix is another crate;
+# - `needless_collect`: its hits collect thread handles before joining them (without it the threads run one at a time);
+# - `case_sensitive_file_extension_comparisons`: the files it checks are named by the server;
+# - `float_cmp`: its 26 hits compare exactly on purpose (S2's geometry predicates, `-1.0`/`-inf` sentinels, v31's checks);
+# - `multiple_unsafe_ops_per_block`: FFI walks such as getifaddrs read several fields under one invariant;
+# - `indexing_slicing`, `arithmetic_side_effects`, the casts, `unwrap_used`/`expect_used`, `string_slice`,
+#   `significant_drop_tightening`: thousands of hits, mostly v31's own arithmetic and checked invariants.
+# - style lints left out: `option_if_let_else`, `single_match_else`, `if_not_else`, `items_after_statements`,
+#   `default_trait_access` (taste, not one pattern against another); `match_same_arms` (v31's state and case tables,
+#   kept arm for arm); `range_plus_one` (`a..=b` is another type, slower in hot loops); `unnecessary_wraps` (callback
+#   signatures); `needless_continue` (the `continue` arms say what a match skips).
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "warn"
+redundant_clone = "warn"
+or_fun_call = "warn"
+format_push_string = "warn"
+format_collect = "warn"
+assigning_clones = "warn"
+trivially_copy_pass_by_ref = "warn"
+needless_pass_by_ref_mut = "warn"
+checked_conversions = "warn"
+iter_on_single_items = "warn"
+nonminimal_bool = "warn"
+# One way to write the same thing (pedantic lints the code mostly followed already).
+uninlined_format_args = "warn"
+redundant_closure_for_method_calls = "warn"
+map_unwrap_or = "warn"
+explicit_iter_loop = "warn"
+explicit_into_iter_loop = "warn"
+semicolon_if_nothing_returned = "warn"
+ignored_unit_patterns = "warn"
+unnested_or_patterns = "warn"
+manual_let_else = "warn"
+implicit_clone = "warn"
+cloned_instead_of_copied = "warn"
+inconsistent_struct_constructor = "warn"
+manual_string_new = "warn"
+redundant_else = "warn"
+needless_raw_string_hashes = "warn"
+manual_is_variant_and = "warn"
+map_flatten = "warn"
+flat_map_option = "warn"
+manual_ok_or = "warn"
+manual_assert = "warn"
+bool_to_int_with_if = "warn"
+ref_option_ref = "warn"
+elidable_lifetime_names = "warn"
+used_underscore_binding = "warn"
+borrow_as_ptr = "warn"
+ref_as_ptr = "warn"
+ptr_as_ptr = "warn"
+
+[workspace.dependencies]
+anyhow = "1.0.104"
+bitpacking = "0.9.3"
+clap = { version = "4.6.8", features = ["derive"] }
+flate2 = "1.1.9"
+fst = "0.4.7"
+half = "2.7.1"
+md-5 = "0.11"
+memmap2 = "0.9"
+ort = "=2.0.0-rc.15"
+rayon = "1.12.0"
+regex = "1.13.2"
+roaring = "0.12.0"
+rocksdb = { version = "0.25.0", default-features = false, features = ["snappy", "lz4", "zstd", "bindgen-runtime"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtrip"] }
+ureq = "3.5.2"
+
+[profile.release]
+debug = "line-tables-only"
+lto = "thin"
+codegen-units = 1
+
+# The vector graph and the int8 codes in debug builds (tests) take tens of seconds per 10k vectors.
+[profile.dev.package.ts-vector]
+opt-level = 3
+
+# `http` with `"`, `<`, `>` (and `` ` `` in paths) accepted unencoded in request targets, as Typesense's h2o takes
+# them (`filter_by=n:>100` straight from curl); the upstream 1.5.0 answers 400 (vendor/http/src/uri/path.rs, the
+# two `typesense-rust:` comments). Re-apply on an `http` update.
+[patch.crates-io]
+http = { path = "vendor/http" }

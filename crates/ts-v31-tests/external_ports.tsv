@@ -1,0 +1,3 @@
+# v31 test file<TAB>crate<TAB>Rust test file (from the repository root); a file may be listed more than once
+auth_manager_test	ts-auth	crates/ts-auth/tests/v31_auth_manager.rs
+auth_manager_test	ts-auth	crates/ts-auth/tests/v31_differential.rs

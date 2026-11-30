@@ -1,0 +1,32 @@
+[package]
+name = "ts-v31-tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "v31's C++ test suite (test/*.cpp) ported to Rust, against the Rust engine"
+
+[dependencies]
+serde_json.workspace = true
+ts-auth = { path = "../ts-auth" }
+ts-engine = { path = "../ts-engine" }
+ts-index = { path = "../ts-index" }
+ts-json = { path = "../ts-json" }
+ts-query = { path = "../ts-query" }
+ts-schema = { path = "../ts-schema" }
+ts-search = { path = "../ts-search" }
+ts-text = { path = "../ts-text" }
+ts-embed = { path = "../ts-embed" }
+ts-store = { path = "../ts-store" }
+ts-server = { path = "../ts-server" }
+ts-cluster = { path = "../ts-cluster" }
+flate2.workspace = true
+ureq.workspace = true
+openraft = { version = "0.10.1", default-features = false, features = ["tokio-rt", "serde"] }
+axum = "0.8.9"
+tokio = { version = "1.54.1", features = ["rt", "rt-multi-thread", "time", "net", "sync"] }
+
+# Generated from v31's C++ tests (regen.sh) and kept as the C++ reads: clippy's defaults only, not the workspace's extra
+# lints.
+[lints.clippy]
+redundant_clone = "allow"

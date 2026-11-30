@@ -1,0 +1,30 @@
+{
+ "source": "typesense/typesense:31.0.rc25 data dir after the fixture cases (raft snapshot db_snapshot)",
+ "next_id_be": [
+  0,
+  0,
+  0,
+  21
+ ],
+ "rows": {
+  "$KP_0": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"admin key\",\"expires_at\":64723363199,\"id\":0,\"value\":\"306ORYQPwpGg2NGyAR8MEPmEUsl5H0zz\"}",
+  "$KP_1": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books (patched)\",\"expires_at\":64723363199,\"id\":1,\"value\":\"searchkey-books-0001\"}",
+  "$KP_10": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"empty value\",\"expires_at\":64723363199,\"id\":10,\"value\":\"\"}",
+  "$KP_11": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*books\"],\"description\":\"bad regex\",\"expires_at\":64723363199,\"id\":11,\"value\":\"badregex-0014\"}",
+  "$KP_13": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"ñandú\",\"expires_at\":64723363199,\"id\":13,\"value\":\"ñandú-key-0016\"}",
+  "$KP_14": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"search any\",\"expires_at\":64723363199,\"id\":14,\"value\":\"multisearch-0017\"}",
+  "$KP_15": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"expired search\",\"expires_at\":1606542716,\"id\":15,\"value\":\"expsearch-0018\"}",
+  "$KP_17": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"(?i)books\"],\"description\":\"(?i)books\",\"expires_at\":64723363199,\"id\":17,\"value\":\"regexflag-0020\"}",
+  "$KP_18": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"(?:bo)oks\"],\"description\":\"(?:bo)oks\",\"expires_at\":64723363199,\"id\":18,\"value\":\"regexnc-0021\"}",
+  "$KP_19": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"(?=b)books\"],\"description\":\"(?=b)books\",\"expires_at\":64723363199,\"id\":19,\"value\":\"regexla-0022\"}",
+  "$KP_2": "{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":2237712220,\"id\":2,\"value\":\"allkey-books-0002\"}",
+  "$KP_20": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"bom\",\"expires_at\":64723363199,\"id\":20,\"value\":\"bom-0023\"}",
+  "$KP_3": "{\"actions\":[\"collections:*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"collections\",\"expires_at\":64723363199,\"id\":3,\"value\":\"collskey-0003\"}",
+  "$KP_4": "{\"actions\":[\"documents:search\",\"collections:get\"],\"autodelete\":false,\"collections\":[\"bo.*\"],\"description\":\"regex\",\"expires_at\":64723363199,\"id\":4,\"value\":\"regexkey-0004\"}",
+  "$KP_5": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"expired\",\"expires_at\":1606542716,\"id\":5,\"value\":\"expiredkey-0005\"}",
+  "$KP_6": "{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"*\"],\"description\":\"expired autodelete\",\"expires_at\":1606542716,\"id\":6,\"value\":\"expauto-0006\"}",
+  "$KP_7": "{\"actions\":[\"documents:*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"documents\",\"expires_at\":64723363199,\"id\":7,\"value\":\"docswild-0007\"}",
+  "$KP_8": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"joins\",\"expires_at\":64723363199,\"id\":8,\"value\":\"joinskey-0008\"}",
+  "$KP_9": "{\"actions\":[\"collections:create\"],\"autodelete\":false,\"collections\":[\"newcoll\"],\"description\":\"create newcoll\",\"expires_at\":64723363199,\"id\":9,\"value\":\"createcoll-0009\"}"
+ }
+}

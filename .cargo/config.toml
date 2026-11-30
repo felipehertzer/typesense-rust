@@ -1,0 +1,15 @@
+# The prebuilt ONNX Runtime that `ort` links on macOS is built for macOS 13.4; build everything for the
+# same minimum so the linker does not warn about mixing deployment targets.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "13.4"
+
+# Linux builds for the CPUs the server runs on, not the targets' baselines (x86-64 of 2003: SSE2 only; ARMv8.0).
+# librocksdb-sys passes these to the C++ compiler too: without SSE4.2 (x86) or CRC (ARM) RocksDB computes every
+# block, WAL and compaction checksum in software. x86-64-v3 (Haswell 2013+, Zen 1+) also brings POPCNT for the
+# roaring bitmaps' counts and AVX2 + FMA for the vector distances; RocksDB also wants PCLMUL, which v3 leaves out.
+# A binary built so does not start on older CPUs. aarch64-apple-darwin's baseline (apple-m1) already has CRC and AES.
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "target-cpu=x86-64-v3", "-C", "target-feature=+pclmulqdq"]
+
+[target.aarch64-unknown-linux-gnu]
+rustflags = ["-C", "target-feature=+crc,+aes"]

@@ -1,0 +1,66 @@
+# Curated tokenizer cases for gen/gen.sh. Fields (tab-separated): normalize no_op is_placeholder
+# symbols_to_index separators text. Escapes: \\ \t \n \r \xNN. Locale is always "".
+# test/tokenizer_test.cpp, default-locale cases
+1	0	0			Mise T.J. à  jour  Timy depuis PC
+1	0	0			Michael Jordan:\nWelcome, everybody. Welcome! 
+1	0	0			 Michael  Jordan  
+0	0	0			foobar
+0	0	0			foo-bar-baz
+1	0	0			foo-bar-baz
+0	0	0			foo     bar
+0	0	0			https://www.amazon.com/s?k=phone&ref=nb_sb_noss_2
+1	1	0			Special ½¥ and தமிழ் 你好吗 abcÅà123ß12 here.
+1	0	0			Special ½¥ and -thenதமிழ், 你2好吗 abcÅà123ß12 verläßlich here.
+0	0	0			Mise  à,  jour.
+1	0	0			à
+1	0	0			Michael Jordan:\n\nWelcome, everybody. Welcome!
+0	1	0			Michael Jordan:\n\nWelcome, everybody. Welcome!
+1	0	0	-		and -some -more
+0	0	0			Odd Thomas
+1	0	0			Ängelholm
+# clients depend on these
+1	0	0			U.S.
+1	0	0			Garden-LTD
+1	0	0			U.S. Garden-LTD stewards
+1	0	0			U.S.A.-based Garden-LTD's
+# curly quotes and typography
+1	0	0			‘quoted’ “double” it’s don't „low‟ ‹a› «b»
+1	0	0			em—dash en–dash ellipsis… bullet•point
+# accented names
+1	0	0			José Müller Søren Straße Łukasz Ærøskøbing Þór Œuvre Dvořák Đorđe
+0	0	0			José Müller Søren Straße Łukasz
+# emoji
+1	0	0			I ❤️ NY 😀 👍🏽 🇦🇺 family👨‍👩‍👧
+# CJK and other scripts in the default locale
+1	0	0			東京 tower 你好，世界。 こんにちは 안녕하세요
+1	0	0			Привет мир Γειά σου κόσμε مرحبا नमस्ते
+# whitespace
+1	0	0			foo\tbar\nbaz\r\nqux\x0bquux\x0cend
+1	0	0			  \t\n  
+1	0	0			
+1	1	0			
+1	0	0			!!! ... ---
+# long tokens
+1	0	0			aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+1	0	0			ÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödéÜnïcödé
+1	0	0			https://example.com/a/very/long/path/with-many_segments?and=query&params=1234567890#fragment
+# compatibility forms and libiconv quirks
+1	0	0			ﬃ ﬁ ＡＢＣ １２３ ǅ ™ © ® ½ ¼ ㎒ ㎯ Ⅻ ①
+1	0	0			a㎯b
+1	0	0			non breaking soft­hyphen zero​width joiner‍ bom﻿
+1	0	0			combining é ö ç
+1	0	0			nul\x00byte
+# symbols_to_index and token_separators
+1	0	0	+#		C++ C# .NET
+1	0	0		-/	foo-bar/baz qux
+1	0	0	-	-	foo-bar
+1	0	0	 		hello world\nfoo bar
+1	0	0	"		say "hello world" now
+1	0	0	.		U.S. 1,000.50
+1	0	0		\t	foo\tbar
+0	0	0	_		nb_sb_noss_2 Mixed_Case
+# placeholder mode (curation rule queries, collection.cpp:1503)
+1	0	1	{}*.		{Brand} Phone
+1	0	1	{}*.		buy {brand_name} now {OPEN
+1	0	1	{}*.		{a b} c
+1	0	1	{}*.		{Ünï} X

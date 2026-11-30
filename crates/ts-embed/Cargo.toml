@@ -1,0 +1,25 @@
+[package]
+name = "ts-embed"
+description = "Local text embeddings: the BERT tokenizer v31 uses and ONNX Runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ts-json = { path = "../ts-json" }
+anyhow.workspace = true
+flate2.workspace = true
+half = "2.7.1"
+matrixmultiply = "0.3.11"
+md-5.workspace = true
+ort.workspace = true
+png = "0.18.1"
+serde_json.workspace = true
+regex.workspace = true
+ts-text = { path = "../ts-text" }
+ureq.workspace = true
+zune-jpeg = "0.5.15"
+
+[lints]
+workspace = true

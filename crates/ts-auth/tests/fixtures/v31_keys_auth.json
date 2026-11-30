@@ -1,0 +1,2630 @@
+{
+ "bootstrap_key": "tsauth-boot-key-v31",
+ "server": "typesense/typesense:31.0.rc25",
+ "cases": [
+  {
+   "id": "list-empty",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"keys\":[]}"
+  },
+  {
+   "id": "create-bad-json",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{",
+   "status": 400,
+   "response": "{\"message\":\"Bad JSON.\"}"
+  },
+  {
+   "id": "create-empty-body",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "",
+   "status": 400,
+   "response": "{\"message\":\"Bad JSON.\"}"
+  },
+  {
+   "id": "create-empty-object",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{}",
+   "status": 400,
+   "response": "{\"message\":\"Could not find a `description` key.\"}"
+  },
+  {
+   "id": "create-array",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "[]",
+   "status": 400,
+   "response": "{\"message\":\"Could not find a `description` key.\"}"
+  },
+  {
+   "id": "create-null",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "null",
+   "status": 400,
+   "response": "{\"message\":\"Could not find a `description` key.\"}"
+  },
+  {
+   "id": "create-string",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "\"str\"",
+   "status": 400,
+   "response": "{\"message\":\"Could not find a `description` key.\"}"
+  },
+  {
+   "id": "create-no-actions",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\"}",
+   "status": 400,
+   "response": "{\"message\":\"Could not find a `actions` key.\"}"
+  },
+  {
+   "id": "create-no-collections",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"]}",
+   "status": 400,
+   "response": "{\"message\":\"Could not find a `collections` key.\"}"
+  },
+  {
+   "id": "create-no-description",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"actions\":[\"*\"],\"collections\":[\"*\"]}",
+   "status": 400,
+   "response": "{\"message\":\"Could not find a `description` key.\"}"
+  },
+  {
+   "id": "create-value-number",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":1}",
+   "status": 400,
+   "response": "{\"message\":\"Key value must be a string.\"}"
+  },
+  {
+   "id": "create-value-null",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":null}",
+   "status": 400,
+   "response": "{\"message\":\"Key value must be a string.\"}"
+  },
+  {
+   "id": "create-description-number",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":42,\"actions\":[\"*\"],\"collections\":[\"*\"]}",
+   "status": 400,
+   "response": "{\"message\":\"Key description must be a string.\"}"
+  },
+  {
+   "id": "create-description-null",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":null,\"actions\":[\"*\"],\"collections\":[\"*\"]}",
+   "status": 400,
+   "response": "{\"message\":\"Key description must be a string.\"}"
+  },
+  {
+   "id": "create-actions-string",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":\"x\",\"collections\":[\"*\"]}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `actions`. It should be an array of string.\"}"
+  },
+  {
+   "id": "create-actions-empty",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[],\"collections\":[\"*\"]}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `actions`. It should be an array of string.\"}"
+  },
+  {
+   "id": "create-actions-number-item",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[1],\"collections\":[\"*\"]}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `actions`. It should be an array of string.\"}"
+  },
+  {
+   "id": "create-actions-object",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":{\"a\":1},\"collections\":[\"*\"]}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `actions`. It should be an array of string.\"}"
+  },
+  {
+   "id": "create-collections-string",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":\"x\"}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `collections`. It should be an array of string.\"}"
+  },
+  {
+   "id": "create-collections-empty",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[]}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `collections`. It should be an array of string.\"}"
+  },
+  {
+   "id": "create-collections-bool-item",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[true]}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `collections`. It should be an array of string.\"}"
+  },
+  {
+   "id": "create-actions-item-and-collections-empty",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[1],\"collections\":[]}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `collections`. It should be an array of string.\"}"
+  },
+  {
+   "id": "create-expires-negative",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"expires_at\":-1}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `expires_at`. It should be an unsigned integer.\"}"
+  },
+  {
+   "id": "create-expires-string",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"expires_at\":\"x\"}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `expires_at`. It should be an unsigned integer.\"}"
+  },
+  {
+   "id": "create-expires-float",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"expires_at\":1.5}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `expires_at`. It should be an unsigned integer.\"}"
+  },
+  {
+   "id": "create-expires-u64-max",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"expires_at\":18446744073709551615}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `expires_at`. It should be an unsigned integer.\"}"
+  },
+  {
+   "id": "create-expires-null",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"expires_at\":null}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `expires_at`. It should be an unsigned integer.\"}"
+  },
+  {
+   "id": "create-expires-exp",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"expires_at\":1e3}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `expires_at`. It should be an unsigned integer.\"}"
+  },
+  {
+   "id": "create-joins-null",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"joins\":null}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `joins`. It should be an object.\"}"
+  },
+  {
+   "id": "create-joins-array",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"joins\":[]}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `joins`. It should be an object.\"}"
+  },
+  {
+   "id": "create-joins-empty-name",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"joins\":{\"\":{}}}",
+   "status": 400,
+   "response": "{\"message\":\"Each `joins` entry must have a non-empty collection name and an object value.\"}"
+  },
+  {
+   "id": "create-joins-scalar",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"joins\":{\"a\":1}}",
+   "status": 400,
+   "response": "{\"message\":\"Each `joins` entry must have a non-empty collection name and an object value.\"}"
+  },
+  {
+   "id": "create-joins-unknown",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"joins\":{\"a\":{\"x\":[]}}}",
+   "status": 400,
+   "response": "{\"message\":\"Unknown `joins` property `x`.\"}"
+  },
+  {
+   "id": "create-joins-fields-string",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"joins\":{\"a\":{\"allowed_fields\":\"n\"}}}",
+   "status": 400,
+   "response": "{\"message\":\"`joins.a.allowed_fields` must be an array of strings.\"}"
+  },
+  {
+   "id": "create-joins-fields-number",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"joins\":{\"a\":{\"denied_fields\":[1]}}}",
+   "status": 400,
+   "response": "{\"message\":\"`joins.a.denied_fields` must be an array of strings.\"}"
+  },
+  {
+   "id": "create-autodelete-string",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"autodelete\":\"yes\"}",
+   "status": 400,
+   "response": "{\"message\":\"Bad request.\"}"
+  },
+  {
+   "id": "create-autodelete-null",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"d\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"autodelete\":null}",
+   "status": 400,
+   "response": "{\"message\":\"Bad request.\"}"
+  },
+  {
+   "id": "create-random-value",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"admin key\",\"actions\":[\"*\"],\"collections\":[\"*\"]}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"admin key\",\"expires_at\":64723363199,\"id\":0,\"value\":\"306ORYQPwpGg2NGyAR8MEPmEUsl5H0zz\"}"
+  },
+  {
+   "id": "create-search-books",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"search books\",\"actions\":[\"documents:search\"],\"collections\":[\"books\"],\"value\":\"searchkey-books-0001\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books\",\"expires_at\":64723363199,\"id\":1,\"value\":\"searchkey-books-0001\"}"
+  },
+  {
+   "id": "create-all-books",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"all on books\",\"actions\":[\"*\"],\"collections\":[\"books\"],\"value\":\"allkey-books-0002\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"all on books\",\"expires_at\":64723363199,\"id\":2,\"value\":\"allkey-books-0002\"}"
+  },
+  {
+   "id": "create-collections-wild",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"collections\",\"actions\":[\"collections:*\"],\"collections\":[\"*\"],\"value\":\"collskey-0003\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"collections:*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"collections\",\"expires_at\":64723363199,\"id\":3,\"value\":\"collskey-0003\"}"
+  },
+  {
+   "id": "create-regex",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"regex\",\"actions\":[\"documents:search\",\"collections:get\"],\"collections\":[\"bo.*\"],\"value\":\"regexkey-0004\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"documents:search\",\"collections:get\"],\"autodelete\":false,\"collections\":[\"bo.*\"],\"description\":\"regex\",\"expires_at\":64723363199,\"id\":4,\"value\":\"regexkey-0004\"}"
+  },
+  {
+   "id": "create-expired",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"expired\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":\"expiredkey-0005\",\"expires_at\":1606542716}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"expired\",\"expires_at\":1606542716,\"id\":5,\"value\":\"expiredkey-0005\"}"
+  },
+  {
+   "id": "create-expired-autodelete",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"expired autodelete\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":\"expauto-0006\",\"expires_at\":1606542716,\"autodelete\":true}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"*\"],\"description\":\"expired autodelete\",\"expires_at\":1606542716,\"id\":6,\"value\":\"expauto-0006\"}"
+  },
+  {
+   "id": "create-documents-wild",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"documents\",\"actions\":[\"documents:*\"],\"collections\":[\"books\"],\"value\":\"docswild-0007\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"documents:*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"documents\",\"expires_at\":64723363199,\"id\":7,\"value\":\"docswild-0007\"}"
+  },
+  {
+   "id": "create-joins",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"joins\",\"actions\":[\"documents:search\"],\"collections\":[\"books\"],\"value\":\"joinskey-0008\",\"joins\":{\"authors\":{\"allowed_fields\":[\"name\"]}}}",
+   "status": 201,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"joins\",\"expires_at\":64723363199,\"id\":8,\"joins\":{\"authors\":{\"allowed_fields\":[\"name\"]}},\"value\":\"joinskey-0008\"}"
+  },
+  {
+   "id": "create-coll-create",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"create newcoll\",\"actions\":[\"collections:create\"],\"collections\":[\"newcoll\"],\"value\":\"createcoll-0009\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"collections:create\"],\"autodelete\":false,\"collections\":[\"newcoll\"],\"description\":\"create newcoll\",\"expires_at\":64723363199,\"id\":9,\"value\":\"createcoll-0009\"}"
+  },
+  {
+   "id": "create-empty-value",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"empty value\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":\"\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"empty value\",\"expires_at\":64723363199,\"id\":10,\"value\":\"\"}"
+  },
+  {
+   "id": "create-empty-value-again",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"again\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":\"\"}",
+   "status": 409,
+   "response": "{\"message\":\"API key generation conflict.\"}"
+  },
+  {
+   "id": "create-bootstrap-value",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"boot\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":\"tsauth-boot-key-v31\"}",
+   "status": 409,
+   "response": "{\"message\":\"API key generation conflict.\"}"
+  },
+  {
+   "id": "create-duplicate-value",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"dup\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":\"searchkey-books-0001\"}",
+   "status": 409,
+   "response": "{\"message\":\"API key generation conflict.\"}"
+  },
+  {
+   "id": "create-bad-regex",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"bad regex\",\"actions\":[\"*\"],\"collections\":[\"*books\"],\"value\":\"badregex-0014\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*books\"],\"description\":\"bad regex\",\"expires_at\":64723363199,\"id\":11,\"value\":\"badregex-0014\"}"
+  },
+  {
+   "id": "create-extra-fields",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"id\":99,\"foo\":\"bar\",\"description\":\"\",\"actions\":[\"a\",\"a\"],\"collections\":[\"x\"],\"value\":\"extra-0015\",\"expires_at\":0,\"autodelete\":false}",
+   "status": 201,
+   "response": "{\"actions\":[\"a\",\"a\"],\"autodelete\":false,\"collections\":[\"x\"],\"description\":\"\",\"expires_at\":0,\"id\":12,\"value\":\"extra-0015\"}"
+  },
+  {
+   "id": "create-non-ascii",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"\\u00f1and\\u00fa\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":\"\\u00f1and\\u00fa-key-0016\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"ñandú\",\"expires_at\":64723363199,\"id\":13,\"value\":\"ñandú-key-0016\"}"
+  },
+  {
+   "id": "create-search-any",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"search any\",\"actions\":[\"documents:search\"],\"collections\":[\"*\"],\"value\":\"multisearch-0017\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"search any\",\"expires_at\":64723363199,\"id\":14,\"value\":\"multisearch-0017\"}"
+  },
+  {
+   "id": "create-expired-search",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"expired search\",\"actions\":[\"documents:search\"],\"collections\":[\"books\"],\"value\":\"expsearch-0018\",\"expires_at\":1606542716}",
+   "status": 201,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"expired search\",\"expires_at\":1606542716,\"id\":15,\"value\":\"expsearch-0018\"}"
+  },
+  {
+   "id": "list-all",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"keys\":[{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"admin key\",\"expires_at\":64723363199,\"id\":0,\"value_prefix\":\"306O\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books\",\"expires_at\":64723363199,\"id\":1,\"value_prefix\":\"sear\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"empty value\",\"expires_at\":64723363199,\"id\":10,\"value_prefix\":\"\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*books\"],\"description\":\"bad regex\",\"expires_at\":64723363199,\"id\":11,\"value_prefix\":\"badr\"},{\"actions\":[\"a\",\"a\"],\"autodelete\":false,\"collections\":[\"x\"],\"description\":\"\",\"expires_at\":0,\"id\":12,\"value_prefix\":\"extr\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"ñandú\",\"expires_at\":64723363199,\"id\":13,\"value_prefix\":\"ñan\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"search any\",\"expires_at\":64723363199,\"id\":14,\"value_prefix\":\"mult\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"expired search\",\"expires_at\":1606542716,\"id\":15,\"value_prefix\":\"exps\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"all on books\",\"expires_at\":64723363199,\"id\":2,\"value_prefix\":\"allk\"},{\"actions\":[\"collections:*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"collections\",\"expires_at\":64723363199,\"id\":3,\"value_prefix\":\"coll\"},{\"actions\":[\"documents:search\",\"collections:get\"],\"autodelete\":false,\"collections\":[\"bo.*\"],\"description\":\"regex\",\"expires_at\":64723363199,\"id\":4,\"value_prefix\":\"rege\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"expired\",\"expires_at\":1606542716,\"id\":5,\"value_prefix\":\"expi\"},{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"*\"],\"description\":\"expired autodelete\",\"expires_at\":1606542716,\"id\":6,\"value_prefix\":\"expa\"},{\"actions\":[\"documents:*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"documents\",\"expires_at\":64723363199,\"id\":7,\"value_prefix\":\"docs\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"joins\",\"expires_at\":64723363199,\"id\":8,\"joins\":{\"authors\":{\"allowed_fields\":[\"name\"]}},\"value_prefix\":\"join\"},{\"actions\":[\"collections:create\"],\"autodelete\":false,\"collections\":[\"newcoll\"],\"description\":\"create newcoll\",\"expires_at\":64723363199,\"id\":9,\"value_prefix\":\"crea\"}]}"
+  },
+  {
+   "id": "get-1",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "1"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books\",\"expires_at\":64723363199,\"id\":1,\"value_prefix\":\"sear\"}"
+  },
+  {
+   "id": "get-10",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "10"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"empty value\",\"expires_at\":64723363199,\"id\":10,\"value_prefix\":\"\"}"
+  },
+  {
+   "id": "get-13",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "13"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"ñandú\",\"expires_at\":64723363199,\"id\":13,\"value_prefix\":\"ñan\"}"
+  },
+  {
+   "id": "get-missing",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "999"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 404,
+   "response": "{\"message\":\"Not found.\"}"
+  },
+  {
+   "id": "get-minus-one",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "-1"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 404,
+   "response": "{\"message\":\"Not found.\"}"
+  },
+  {
+   "id": "get-trailing-garbage",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "1abc"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books\",\"expires_at\":64723363199,\"id\":1,\"value_prefix\":\"sear\"}"
+  },
+  {
+   "id": "get-wraps-u32",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "4294967297"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books\",\"expires_at\":64723363199,\"id\":1,\"value_prefix\":\"sear\"}"
+  },
+  {
+   "id": "get-leading-space",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": " 1"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books\",\"expires_at\":64723363199,\"id\":1,\"value_prefix\":\"sear\"}"
+  },
+  {
+   "id": "get-plus",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "+3"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"actions\":[\"collections:*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"collections\",\"expires_at\":64723363199,\"id\":3,\"value_prefix\":\"coll\"}"
+  },
+  {
+   "id": "get-non-numeric",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "abc"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 0,
+   "response": null,
+   "v31_no_response": true
+  },
+  {
+   "id": "get-out-of-range",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "99999999999999999999"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 0,
+   "response": null,
+   "v31_no_response": true
+  },
+  {
+   "id": "patch-description",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"patched\"}",
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":64723363199,\"id\":2,\"value_prefix\":\"allk\"}"
+  },
+  {
+   "id": "patch-value-ignored",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"value\":\"other\"}",
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":64723363199,\"id\":2,\"value_prefix\":\"allk\"}"
+  },
+  {
+   "id": "patch-value-number",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"value\":5}",
+   "status": 400,
+   "response": "{\"message\":\"Key value must be a string.\"}"
+  },
+  {
+   "id": "patch-id-ignored",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"id\":77}",
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":64723363199,\"id\":2,\"value_prefix\":\"allk\"}"
+  },
+  {
+   "id": "patch-actions-empty",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"actions\":[]}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `actions`. It should be an array of string.\"}"
+  },
+  {
+   "id": "patch-collections-string",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"collections\":\"x\"}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `collections`. It should be an array of string.\"}"
+  },
+  {
+   "id": "patch-expires-negative",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"expires_at\":-5}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `expires_at`. It should be an unsigned integer.\"}"
+  },
+  {
+   "id": "patch-autodelete-string",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"autodelete\":\"x\"}",
+   "status": 400,
+   "response": "{\"message\":\"Bad request.\"}"
+  },
+  {
+   "id": "patch-bad-json",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{",
+   "status": 400,
+   "response": "{\"message\":\"Bad JSON.\"}"
+  },
+  {
+   "id": "patch-empty-array",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "[]",
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":64723363199,\"id\":2,\"value_prefix\":\"allk\"}"
+  },
+  {
+   "id": "patch-array",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "[1]",
+   "status": 400,
+   "response": "{\"message\":\"Bad request.\"}"
+  },
+  {
+   "id": "patch-null",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "null",
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":64723363199,\"id\":2,\"value_prefix\":\"allk\"}"
+  },
+  {
+   "id": "patch-string",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "\"s\"",
+   "status": 400,
+   "response": "{\"message\":\"Bad request.\"}"
+  },
+  {
+   "id": "patch-number",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "5",
+   "status": 400,
+   "response": "{\"message\":\"Bad request.\"}"
+  },
+  {
+   "id": "patch-missing",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "999"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{}",
+   "status": 404,
+   "response": "{\"message\":\"Not found.\"}"
+  },
+  {
+   "id": "patch-remove-joins",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "8"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"joins\":null}",
+   "status": 200,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"joins\",\"expires_at\":64723363199,\"id\":8,\"value_prefix\":\"join\"}"
+  },
+  {
+   "id": "patch-add-joins",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"joins\":{\"a\":{}}}",
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":64723363199,\"id\":2,\"joins\":{\"a\":{}},\"value_prefix\":\"allk\"}"
+  },
+  {
+   "id": "patch-remove-joins-again",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"joins\":null}",
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":64723363199,\"id\":2,\"value_prefix\":\"allk\"}"
+  },
+  {
+   "id": "patch-description-null",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":null}",
+   "status": 400,
+   "response": "{\"message\":\"Key description must be a string.\"}"
+  },
+  {
+   "id": "patch-non-numeric-id",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "abc"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{}",
+   "status": 400,
+   "response": "{\"message\":\"Bad request.\"}"
+  },
+  {
+   "id": "patch-trailing-garbage-id",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "1abc"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"search books (patched)\"}",
+   "status": 200,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books (patched)\",\"expires_at\":64723363199,\"id\":1,\"value_prefix\":\"sear\"}"
+  },
+  {
+   "id": "patch-expiry-autodelete",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"expires_at\":2237712220,\"autodelete\":true}",
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":2237712220,\"id\":2,\"value_prefix\":\"allk\"}"
+  },
+  {
+   "id": "patch-wrapped-id",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "4294967298"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{}",
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":2237712220,\"id\":2,\"value_prefix\":\"allk\"}"
+  },
+  {
+   "id": "patch-joins-invalid",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"joins\":[]}",
+   "status": 400,
+   "response": "{\"message\":\"Wrong format for `joins`. It should be an object.\"}"
+  },
+  {
+   "id": "get-2-after-patches",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "2"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":2237712220,\"id\":2,\"value_prefix\":\"allk\"}"
+  },
+  {
+   "id": "get-8-after-patches",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "8"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"joins\",\"expires_at\":64723363199,\"id\":8,\"value_prefix\":\"join\"}"
+  },
+  {
+   "id": "delete-12",
+   "kind": "keys",
+   "method": "DELETE",
+   "route": "/keys/:id",
+   "params": {
+    "id": "12"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"id\":12}"
+  },
+  {
+   "id": "delete-12-again",
+   "kind": "keys",
+   "method": "DELETE",
+   "route": "/keys/:id",
+   "params": {
+    "id": "12"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 404,
+   "response": "{\"message\":\"Not found.\"}"
+  },
+  {
+   "id": "delete-non-numeric",
+   "kind": "keys",
+   "method": "DELETE",
+   "route": "/keys/:id",
+   "params": {
+    "id": "abc"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 400,
+   "response": "{\"message\":\"Bad request.\"}"
+  },
+  {
+   "id": "delete-wrapped-missing",
+   "kind": "keys",
+   "method": "DELETE",
+   "route": "/keys/:id",
+   "params": {
+    "id": "4294967308"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 404,
+   "response": "{\"message\":\"Not found.\"}"
+  },
+  {
+   "id": "list-after-delete",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"keys\":[{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"admin key\",\"expires_at\":64723363199,\"id\":0,\"value_prefix\":\"306O\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books (patched)\",\"expires_at\":64723363199,\"id\":1,\"value_prefix\":\"sear\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"empty value\",\"expires_at\":64723363199,\"id\":10,\"value_prefix\":\"\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*books\"],\"description\":\"bad regex\",\"expires_at\":64723363199,\"id\":11,\"value_prefix\":\"badr\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"ñandú\",\"expires_at\":64723363199,\"id\":13,\"value_prefix\":\"ñan\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"search any\",\"expires_at\":64723363199,\"id\":14,\"value_prefix\":\"mult\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"expired search\",\"expires_at\":1606542716,\"id\":15,\"value_prefix\":\"exps\"},{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":2237712220,\"id\":2,\"value_prefix\":\"allk\"},{\"actions\":[\"collections:*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"collections\",\"expires_at\":64723363199,\"id\":3,\"value_prefix\":\"coll\"},{\"actions\":[\"documents:search\",\"collections:get\"],\"autodelete\":false,\"collections\":[\"bo.*\"],\"description\":\"regex\",\"expires_at\":64723363199,\"id\":4,\"value_prefix\":\"rege\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"expired\",\"expires_at\":1606542716,\"id\":5,\"value_prefix\":\"expi\"},{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"*\"],\"description\":\"expired autodelete\",\"expires_at\":1606542716,\"id\":6,\"value_prefix\":\"expa\"},{\"actions\":[\"documents:*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"documents\",\"expires_at\":64723363199,\"id\":7,\"value_prefix\":\"docs\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"joins\",\"expires_at\":64723363199,\"id\":8,\"value_prefix\":\"join\"},{\"actions\":[\"collections:create\"],\"autodelete\":false,\"collections\":[\"newcoll\"],\"description\":\"create newcoll\",\"expires_at\":64723363199,\"id\":9,\"value_prefix\":\"crea\"}]}"
+  },
+  {
+   "id": "setup-books",
+   "kind": "setup",
+   "method": "POST",
+   "route": "/collections",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"name\":\"books\",\"fields\":[{\"name\":\"title\",\"type\":\"string\"},{\"name\":\"year\",\"type\":\"int32\"}]}",
+   "status": 201,
+   "response": null
+  },
+  {
+   "id": "setup-movies",
+   "kind": "setup",
+   "method": "POST",
+   "route": "/collections",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"name\":\"movies\",\"fields\":[{\"name\":\"title\",\"type\":\"string\"},{\"name\":\"year\",\"type\":\"int32\"}]}",
+   "status": 201,
+   "response": null
+  },
+  {
+   "id": "setup-books-docs",
+   "kind": "setup",
+   "method": "POST",
+   "route": "/collections/:collection/documents/import",
+   "params": {
+    "collection": "books",
+    "action": "create"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"id\": \"1\", \"title\": \"book 1990\", \"year\": 1990}\n{\"id\": \"2\", \"title\": \"book 1995\", \"year\": 1995}\n{\"id\": \"3\", \"title\": \"book 2001\", \"year\": 2001}\n{\"id\": \"4\", \"title\": \"book 2005\", \"year\": 2005}\n{\"id\": \"5\", \"title\": \"book 2010\", \"year\": 2010}\n{\"id\": \"6\", \"title\": \"book 2020\", \"year\": 2020}",
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "setup-movies-docs",
+   "kind": "setup",
+   "method": "POST",
+   "route": "/collections/:collection/documents/import",
+   "params": {
+    "collection": "movies",
+    "action": "create"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"id\":\"1\",\"title\":\"movie\",\"year\":2000}",
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "setup-preset-books",
+   "kind": "setup",
+   "method": "PUT",
+   "route": "/presets/:name",
+   "params": {
+    "name": "p_books"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"value\":{\"collection\":\"books\"}}",
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "setup-preset-movies",
+   "kind": "setup",
+   "method": "PUT",
+   "route": "/presets/:name",
+   "params": {
+    "name": "p_movies"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"value\":{\"collection\":\"movies\"}}",
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "auth-search-key-books",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "searchkey-books-0001",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":6,\"hits\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}"
+  },
+  {
+   "id": "auth-search-key-movies",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "movies",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "searchkey-books-0001",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-search-key-collection-get",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": "searchkey-books-0001",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-search-key-keys-list",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/keys",
+   "params": {},
+   "key": "searchkey-books-0001",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-all-books-keys-list",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/keys",
+   "params": {},
+   "key": "allkey-books-0002",
+   "body": null,
+   "status": 200,
+   "response": "{\"keys\":[{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"admin key\",\"expires_at\":64723363199,\"id\":0,\"value_prefix\":\"306O\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books (patched)\",\"expires_at\":64723363199,\"id\":1,\"value_prefix\":\"sear\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"empty value\",\"expires_at\":64723363199,\"id\":10,\"value_prefix\":\"\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*books\"],\"description\":\"bad regex\",\"expires_at\":64723363199,\"id\":11,\"value_prefix\":\"badr\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"ñandú\",\"expires_at\":64723363199,\"id\":13,\"value_prefix\":\"ñan\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"search any\",\"expires_at\":64723363199,\"id\":14,\"value_prefix\":\"mult\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"expired search\",\"expires_at\":1606542716,\"id\":15,\"value_prefix\":\"exps\"},{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":2237712220,\"id\":2,\"value_prefix\":\"allk\"},{\"actions\":[\"collections:*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"collections\",\"expires_at\":64723363199,\"id\":3,\"value_prefix\":\"coll\"},{\"actions\":[\"documents:search\",\"collections:get\"],\"autodelete\":false,\"collections\":[\"bo.*\"],\"description\":\"regex\",\"expires_at\":64723363199,\"id\":4,\"value_prefix\":\"rege\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"expired\",\"expires_at\":1606542716,\"id\":5,\"value_prefix\":\"expi\"},{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"*\"],\"description\":\"expired autodelete\",\"expires_at\":1606542716,\"id\":6,\"value_prefix\":\"expa\"},{\"actions\":[\"documents:*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"documents\",\"expires_at\":64723363199,\"id\":7,\"value_prefix\":\"docs\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"joins\",\"expires_at\":64723363199,\"id\":8,\"value_prefix\":\"join\"},{\"actions\":[\"collections:create\"],\"autodelete\":false,\"collections\":[\"newcoll\"],\"description\":\"create newcoll\",\"expires_at\":64723363199,\"id\":9,\"value_prefix\":\"crea\"}]}"
+  },
+  {
+   "id": "auth-all-books-movies",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "movies"
+   },
+   "key": "allkey-books-0002",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-all-books-books",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": "allkey-books-0002",
+   "body": null,
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "auth-colls-list",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections",
+   "params": {},
+   "key": "collskey-0003",
+   "body": null,
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "auth-colls-search",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "collskey-0003",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-regex-books",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": "regexkey-0004",
+   "body": null,
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "auth-regex-movies",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "movies"
+   },
+   "key": "regexkey-0004",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-regex-search",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "regexkey-0004",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":6,\"hits\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}"
+  },
+  {
+   "id": "auth-expired",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": "expiredkey-0005",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-docs-wild-search",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "docswild-0007",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":6,\"hits\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}"
+  },
+  {
+   "id": "auth-docs-wild-get",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection/documents/:id",
+   "params": {
+    "collection": "books",
+    "id": "1"
+   },
+   "key": "docswild-0007",
+   "body": null,
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "auth-empty-key",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": "",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-no-key",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": null,
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-bad-regex",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": "badregex-0014",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-create-coll-allowed",
+   "kind": "auth",
+   "method": "POST",
+   "route": "/collections",
+   "params": {},
+   "key": "createcoll-0009",
+   "body": "{\"name\":\"newcoll\",\"fields\":[{\"name\":\"t\",\"type\":\"string\"}]}",
+   "status": 201,
+   "response": null
+  },
+  {
+   "id": "auth-create-coll-other",
+   "kind": "auth",
+   "method": "POST",
+   "route": "/collections",
+   "params": {},
+   "key": "createcoll-0009",
+   "body": "{\"name\":\"other\",\"fields\":[{\"name\":\"t\",\"type\":\"string\"}]}",
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-create-coll-bad-json",
+   "kind": "auth",
+   "method": "POST",
+   "route": "/collections",
+   "params": {},
+   "key": "createcoll-0009",
+   "body": "{bad",
+   "status": 400,
+   "response": "{\"message\":\"Bad JSON.\"}"
+  },
+  {
+   "id": "auth-create-coll-no-name",
+   "kind": "auth",
+   "method": "POST",
+   "route": "/collections",
+   "params": {},
+   "key": "createcoll-0009",
+   "body": "{\"fields\":[]}",
+   "status": 400,
+   "response": "{\"message\":\"Parameter `name` is required.\"}"
+  },
+  {
+   "id": "auth-create-coll-name-number",
+   "kind": "auth",
+   "method": "POST",
+   "route": "/collections",
+   "params": {},
+   "key": "createcoll-0009",
+   "body": "{\"name\":5,\"fields\":[]}",
+   "status": 400,
+   "response": "{\"message\":\"Parameter `name` must be a non-empty string.\"}"
+  },
+  {
+   "id": "auth-create-coll-list",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections",
+   "params": {},
+   "key": "createcoll-0009",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-unknown-key",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": "unknownkey",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-joins-search",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title",
+    "filter_by": "year:>2000"
+   },
+   "key": "joinskey-0008",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":4,\"hits\":4,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}"
+  },
+  {
+   "id": "auth-search-key-export",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection/documents/export",
+   "params": {
+    "collection": "books"
+   },
+   "key": "searchkey-books-0001",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-rusage-no-key",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/health_with_rusage",
+   "params": {},
+   "key": null,
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-rusage-boot",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/health_with_rusage",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "auth-rusage-other-key",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/health_with_rusage",
+   "params": {},
+   "key": "allkey-books-0002",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-post-health-no-key",
+   "kind": "auth",
+   "method": "POST",
+   "route": "/health",
+   "params": {},
+   "key": null,
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-post-health-boot",
+   "kind": "auth",
+   "method": "POST",
+   "route": "/health",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "auth-post-health-search-key",
+   "kind": "auth",
+   "method": "POST",
+   "route": "/health",
+   "params": {},
+   "key": "searchkey-books-0001",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-get-health-no-key",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/health",
+   "params": {},
+   "key": null,
+   "body": null,
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "auth-empty-value-key",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections",
+   "params": {},
+   "key": "",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "auth-patched-trailing-id-key",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "searchkey-books-0001",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":6,\"hits\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}"
+  },
+  {
+   "id": "scoped-filter",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWGcvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":4,\"hits\":4,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {
+    "filter_by": "year:>2000"
+   }
+  },
+  {
+   "id": "scoped-filter-merged",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title",
+    "filter_by": "year:<2015"
+   },
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWGcvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":3,\"hits\":3,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {
+    "filter_by": "(year:<2015) && (year:>2000)"
+   }
+  },
+  {
+   "id": "scoped-filter-request-empty",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title",
+    "filter_by": ""
+   },
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWGcvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":4,\"hits\":4,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {
+    "filter_by": "(year:>2000)"
+   }
+  },
+  {
+   "id": "scoped-filter-embedded-empty",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title",
+    "filter_by": "year:<2000"
+   },
+   "key": "ZEZhV0lFZU9FTm1PTEwrbnczdDhlNUxUWlpDekVpM2tEUTNPamk0akxXTT1zZWFyeyJmaWx0ZXJfYnkiOiIifQ==",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":2,\"hits\":2,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {
+    "filter_by": "(year:<2000)"
+   }
+  },
+  {
+   "id": "scoped-movies",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "movies",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWGcvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-parent-not-search-only",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "TXRzYWJVbEd4bm9sMHRaMmhjOG9UV21FMS92blZFaGlkRWZoRjFjTWZ6cz1hbGxreyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-parent-documents-wild",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "aWRmTjNWOFJxS1hLTDY0R3QyTUFKZStUcHBpbDdBM1k3TTQwd2hXTVFrWT1kb2Nze30=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-wrong-hmac",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "TXQ4azQwOE9uc3NUZjZReUNyRFZDOHd3aEQySUFBOFRZSFNMWVVTMDZPVT1zZWFye30=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-expired",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "dEZWdy9EaWJnOEhzYnh0MTJjbk5JbjR4QWMybmhVcXlLZmk5UkR4T3RtTT1zZWFyeyJleHBpcmVzX2F0IjoxNjA2NTQyNzE2fQ==",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-not-expired",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "K09qSE9OWXoxUHJJUld5TEs5RTQ1UWtJVjI2RzNjLy85R3l6K04zeklTVT1zZWFyeyJleHBpcmVzX2F0IjoyMjM3NzEyMjIwLCJmaWx0ZXJfYnkiOiJ5ZWFyOjwyMDAwIn0=",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":2,\"hits\":2,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {
+    "filter_by": "year:<2000"
+   }
+  },
+  {
+   "id": "scoped-expires-string",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "QVZnR0gvSGJCcmlnbml4cDhQRFQrcU9nOHBNemNZbXpweDdObExJVTZkUT1zZWFyeyJleHBpcmVzX2F0IjoieCJ9",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-expires-negative",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "ZU1VZnprQlVZZ1dzVFFtYmw4UjJjWTRzL3JXVUN3dXlpOXZGR1BOQmRpTT1zZWFyeyJleHBpcmVzX2F0IjotMX0=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-expires-float",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "Z2hDSThiTmNCMm03dXpGakdTYzZCc2NhVFJKKzVsOVlpUjRUWVErMHJVdz1zZWFyeyJleHBpcmVzX2F0IjoxLjV9",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-not-json",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "ZVo5ZUhCTHdOZWpBUWJSUkNPMmo2a0FtUGYrT3BiMkV0T0JIMGpabEdNcz1zZWFybm90IGpzb24=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-array",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "L251S3M2YXA5Vnc5R0VHOGhkM2JnM3Rlb2NxbUJXVytDZjVhN0ZOT2Zqdz1zZWFyWzEsMl0=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-empty-payload",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "UEVqcUVXdUlkK1NUMGt1RkVVNWRhT0RiaVFZM3Vma3E0cU1DdE1NTHlmVT1zZWFy",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-collection-match",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "TEI5SDZqTW9DdUdpcGVjM2ZMWXgvb1dyOU53TXNjYllCcHB3bFlPRGpuND1tdWx0eyJjb2xsZWN0aW9uIjoiYm9va3MifQ==",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":6,\"hits\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {}
+  },
+  {
+   "id": "scoped-collection-conflict",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "movies",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "TEI5SDZqTW9DdUdpcGVjM2ZMWXgvb1dyOU53TXNjYllCcHB3bFlPRGpuND1tdWx0eyJjb2xsZWN0aW9uIjoiYm9va3MifQ==",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-collection-number",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "U2ZVOUV3dEZkWjc0dW1RV0dwN282SE1UNDBqMHVLMWZIb1YwaWZhTDZqMD1tdWx0eyJjb2xsZWN0aW9uIjo0Mn0=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-collection-empty",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "movies",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "YS9VbmRyQVRzQ1RPeVBwQVM4ZjdEWThkQkZMWG1TYUppT01Jd3ZKZEtZYz1tdWx0eyJjb2xsZWN0aW9uIjoiIn0=",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":1,\"hits\":1,\"request_params\":{\"collection_name\":\"movies\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {}
+  },
+  {
+   "id": "scoped-per-page",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title",
+    "per_page": "5"
+   },
+   "key": "M2FPMzhiVkhSYlBRNnNLSFlHL3Y4dzFiK1lSS0lmUG9CaGt5T1RjbWtpRT1zZWFyeyJwZXJfcGFnZSI6MX0=",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":6,\"hits\":1,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":1,\"q\":\"*\"}}",
+   "expect_params": {
+    "per_page": "1"
+   }
+  },
+  {
+   "id": "scoped-per-page-float",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "Ly9wOUkvdkhKdmdhUGFhSmdkTUczSHdGVmtQS0g5REk1UlBoYUZsMk5POD1zZWFyeyJwZXJfcGFnZSI6MS41fQ==",
+   "body": null,
+   "status": 400,
+   "response": "{\"message\":\"Parameter `per_page` must be an unsigned integer.\"}",
+   "expect_params": {
+    "per_page": "1.500000"
+   }
+  },
+  {
+   "id": "scoped-q-override",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "ZkQ3a3FZZU1lcHFyN2tQWXVoa3JMdW1peTM1RUNHUHh1c0t5bW44UFpwcz1zZWFyeyJxIjoibm90aGluZyJ9",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":0,\"hits\":0,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"nothing\",\"per_page\":10,\"q\":\"nothing\"}}",
+   "expect_params": {
+    "q": "nothing"
+   }
+  },
+  {
+   "id": "scoped-bool",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "czFjYW9DNk1HNjV0dGJ2T2o3MzMybG5TaHRJR3NQOExOaDZSNHcrWk10dz1zZWFyeyJleGhhdXN0aXZlX3NlYXJjaCI6dHJ1ZX0=",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":6,\"hits\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {
+    "exhaustive_search": "true"
+   }
+  },
+  {
+   "id": "scoped-array-param",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "UmFzMmtWLytZT25salNsai81Yk1teDBlMkpSMk44NUZiTmU0bWF4Z1lFMD1zZWFyeyJmYWNldF9ieSI6WyJhIl19",
+   "body": null,
+   "status": 400,
+   "response": "{\"message\":\"Error applying search parameters inside Scoped Search API key\"}"
+  },
+  {
+   "id": "scoped-unterminated-request-filter",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title",
+    "filter_by": "title:`abc"
+   },
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWGcvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": null,
+   "status": 400,
+   "response": "{\"message\":\"Error applying search parameters inside Scoped Search API key\"}"
+  },
+  {
+   "id": "scoped-get-document",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection/documents/:id",
+   "params": {
+    "collection": "books",
+    "id": "1"
+   },
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWGcvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-export",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection/documents/export",
+   "params": {
+    "collection": "books"
+   },
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWGcvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-expired-parent",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "YkdrMUhWUjl0WXQ5VWpSM2hRcXFucEpUaU1BdWxNZlVHa2pLc2ZYaTU2Yz1leHBze30=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-garbage",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "asdasasd",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-no-padding",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWGcvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":4,\"hits\":4,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {
+    "filter_by": "year:>2000"
+   }
+  },
+  {
+   "id": "scoped-space-inside",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWG cvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "scoped-preset-books",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "bmdhWnlhVXZvR2EvSDU3SGNzcDRWNzBtbUJSMDR0MjE5OWRneFN4QVREdz1tdWx0eyJwcmVzZXQiOiJwX2Jvb2tzIn0=",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":6,\"hits\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {
+    "preset": "p_books"
+   }
+  },
+  {
+   "id": "scoped-preset-other-collection",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "bitFVU5OSVc1QTk0UDNLVXVRaVlHZFAyRElEZGY4cHhOUjlDYklEay9vYz1zZWFyeyJwcmVzZXQiOiJwX21vdmllcyJ9",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":6,\"hits\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {
+    "preset": "p_movies"
+   }
+  },
+  {
+   "id": "scoped-forged-join-policy",
+   "kind": "search",
+   "method": "GET",
+   "route": "/collections/:collection/documents/search",
+   "params": {
+    "collection": "books",
+    "q": "*",
+    "query_by": "title"
+   },
+   "key": "SHBiSTExcVIzcmhtdS9QSlZrNmQ0ZDBCaXV3YThTZmxpNjdoYlk1OGY5bz1zZWFyeyJfX3R5cGVzZW5zZV9qb2luX3BvbGljeSI6e319",
+   "body": null,
+   "status": 200,
+   "response": "{\"found\":6,\"hits\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}",
+   "expect_params": {}
+  },
+  {
+   "id": "multi-scoped-header",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWGcvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": "{\"searches\":[{\"collection\":\"books\",\"q\":\"*\",\"query_by\":\"title\"}]}",
+   "status": 200,
+   "response": "{\"results\":[{\"code\":null,\"error\":null,\"found\":4,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}]}"
+  },
+  {
+   "id": "multi-scoped-header-movies",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "L2Vway9pbnNoMk1iMDJEVUxYbEhQWGcvSWhZVjdnTHhndUtsSVlsekF1bz1zZWFyeyJmaWx0ZXJfYnkiOiJ5ZWFyOj4yMDAwIn0=",
+   "body": "{\"searches\":[{\"collection\":\"movies\",\"q\":\"*\",\"query_by\":\"title\"}]}",
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "multi-body-keys",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": null,
+   "body": "{\"searches\": [{\"collection\": \"books\", \"q\": \"*\", \"query_by\": \"title\", \"x-typesense-api-key\": \"searchkey-books-0001\"}, {\"collection\": \"movies\", \"q\": \"*\", \"query_by\": \"title\", \"x-typesense-api-key\": \"multisearch-0017\"}]}",
+   "status": 200,
+   "response": "{\"results\":[{\"code\":null,\"error\":null,\"found\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}},{\"code\":null,\"error\":null,\"found\":1,\"request_params\":{\"collection_name\":\"movies\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}]}"
+  },
+  {
+   "id": "multi-body-keys-one-bad",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": null,
+   "body": "{\"searches\": [{\"collection\": \"books\", \"q\": \"*\", \"query_by\": \"title\", \"x-typesense-api-key\": \"searchkey-books-0001\"}, {\"collection\": \"movies\", \"q\": \"*\", \"query_by\": \"title\", \"x-typesense-api-key\": \"searchkey-books-0001\"}]}",
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "multi-boot-header-bad-body-key",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"searches\": [{\"collection\": \"books\", \"q\": \"*\", \"query_by\": \"title\", \"x-typesense-api-key\": \"nope\"}]}",
+   "status": 200,
+   "response": "{\"results\":[{\"code\":null,\"error\":null,\"found\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}]}"
+  },
+  {
+   "id": "multi-body-boot-key",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": null,
+   "body": "{\"searches\": [{\"collection\": \"movies\", \"q\": \"*\", \"query_by\": \"title\", \"x-typesense-api-key\": \"searchkey-books-0001\"}, {\"collection\": \"movies\", \"q\": \"*\", \"query_by\": \"title\", \"x-typesense-api-key\": \"tsauth-boot-key-v31\"}]}",
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "multi-body-boot-key-second",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": null,
+   "body": "{\"searches\": [{\"collection\": \"books\", \"q\": \"*\", \"query_by\": \"title\", \"x-typesense-api-key\": \"tsauth-boot-key-v31\"}, {\"collection\": \"movies\", \"q\": \"*\", \"query_by\": \"title\", \"x-typesense-api-key\": \"searchkey-books-0001\"}]}",
+   "status": 200,
+   "response": "{\"results\":[{\"code\":null,\"error\":null,\"found\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}},{\"code\":null,\"error\":null,\"found\":1,\"request_params\":{\"collection_name\":\"movies\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}]}"
+  },
+  {
+   "id": "multi-no-searches",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "searchkey-books-0001",
+   "body": "{}",
+   "status": 400,
+   "response": "{\"message\":\"Missing `searches` array.\"}"
+  },
+  {
+   "id": "multi-bad-json",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "searchkey-books-0001",
+   "body": "{",
+   "status": 400,
+   "response": "{\"message\":\"Bad JSON.\"}"
+  },
+  {
+   "id": "multi-searches-not-array",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "searchkey-books-0001",
+   "body": "{\"searches\":{}}",
+   "status": 400,
+   "response": "{\"message\":\"Missing `searches` array.\"}"
+  },
+  {
+   "id": "multi-non-object-search",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "searchkey-books-0001",
+   "body": "{\"searches\":[1]}",
+   "status": 400,
+   "response": "{\"message\":\"The value of `searches` must be an array of objects.\"}"
+  },
+  {
+   "id": "multi-top-level-collection",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {
+    "collection": "books"
+   },
+   "key": "searchkey-books-0001",
+   "body": "{\"searches\":[{\"q\":\"*\",\"query_by\":\"title\"}]}",
+   "status": 200,
+   "response": "{\"results\":[{\"code\":null,\"error\":null,\"found\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}]}"
+  },
+  {
+   "id": "multi-scoped-embedded-collection",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "TEI5SDZqTW9DdUdpcGVjM2ZMWXgvb1dyOU53TXNjYllCcHB3bFlPRGpuND1tdWx0eyJjb2xsZWN0aW9uIjoiYm9va3MifQ==",
+   "body": "{\"searches\":[{\"q\":\"*\",\"query_by\":\"title\"}]}",
+   "status": 200,
+   "response": "{\"results\":[{\"code\":null,\"error\":null,\"found\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}]}"
+  },
+  {
+   "id": "multi-scoped-preset",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "bmdhWnlhVXZvR2EvSDU3SGNzcDRWNzBtbUJSMDR0MjE5OWRneFN4QVREdz1tdWx0eyJwcmVzZXQiOiJwX2Jvb2tzIn0=",
+   "body": "{\"searches\":[{\"q\":\"*\",\"query_by\":\"title\"}]}",
+   "status": 200,
+   "response": "{\"results\":[{\"code\":404,\"error\":\"Collection not found\",\"found\":null,\"request_params\":null}]}"
+  },
+  {
+   "id": "multi-search-preset",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "searchkey-books-0001",
+   "body": "{\"searches\":[{\"preset\":\"p_books\",\"q\":\"*\",\"query_by\":\"title\"}]}",
+   "status": 200,
+   "response": "{\"results\":[{\"code\":null,\"error\":null,\"found\":6,\"request_params\":{\"collection_name\":\"books\",\"first_q\":\"*\",\"per_page\":10,\"q\":\"*\"}}]}"
+  },
+  {
+   "id": "multi-search-preset-movies",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "searchkey-books-0001",
+   "body": "{\"searches\":[{\"preset\":\"p_movies\",\"q\":\"*\",\"query_by\":\"title\"}]}",
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "multi-top-level-preset-param",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {
+    "preset": "p_books"
+   },
+   "key": "searchkey-books-0001",
+   "body": "{\"searches\":[{\"collection\":\"movies\",\"q\":\"*\",\"query_by\":\"title\"}]}",
+   "status": 400,
+   "response": "{\"message\":\"Missing `searches` array.\"}"
+  },
+  {
+   "id": "multi-non-string-preset",
+   "kind": "search",
+   "method": "POST",
+   "route": "/multi_search",
+   "params": {},
+   "key": "searchkey-books-0001",
+   "body": "{\"searches\":[{\"preset\":false,\"q\":\"*\",\"query_by\":\"title\"}]}",
+   "status": 200,
+   "response": "{\"results\":[{\"code\":404,\"error\":\"Collection not found\",\"found\":null,\"request_params\":null}]}"
+  },
+  {
+   "id": "create-split-prefix",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"split\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":\"abc\\u00f1-split-0019\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"split\",\"expires_at\":64723363199,\"id\":16,\"value\":\"abcñ-split-0019\"}"
+  },
+  {
+   "id": "list-with-split-prefix",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 0,
+   "response": null,
+   "v31_no_response": true
+  },
+  {
+   "id": "get-split-prefix",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys/:id",
+   "params": {
+    "id": "16"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 0,
+   "response": null,
+   "v31_no_response": true
+  },
+  {
+   "id": "patch-split-prefix",
+   "kind": "keys",
+   "method": "PATCH",
+   "route": "/keys/:id",
+   "params": {
+    "id": "16"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"split patched\"}",
+   "status": 400,
+   "response": "{\"message\":\"Bad request.\"}"
+  },
+  {
+   "id": "delete-split-prefix",
+   "kind": "keys",
+   "method": "DELETE",
+   "route": "/keys/:id",
+   "params": {
+    "id": "16"
+   },
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"id\":16}"
+  },
+  {
+   "id": "create-regex-flag",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"(?i)books\",\"actions\":[\"*\"],\"collections\":[\"(?i)books\"],\"value\":\"regexflag-0020\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"(?i)books\"],\"description\":\"(?i)books\",\"expires_at\":64723363199,\"id\":17,\"value\":\"regexflag-0020\"}"
+  },
+  {
+   "id": "auth-regex-flag",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": "regexflag-0020",
+   "body": null,
+   "status": 401,
+   "response": "{\"message\": \"Forbidden - a valid `x-typesense-api-key` header must be sent.\"}"
+  },
+  {
+   "id": "create-regex-noncapturing",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"(?:bo)oks\",\"actions\":[\"*\"],\"collections\":[\"(?:bo)oks\"],\"value\":\"regexnc-0021\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"(?:bo)oks\"],\"description\":\"(?:bo)oks\",\"expires_at\":64723363199,\"id\":18,\"value\":\"regexnc-0021\"}"
+  },
+  {
+   "id": "auth-regex-noncapturing",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": "regexnc-0021",
+   "body": null,
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "create-regex-lookahead",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "{\"description\":\"(?=b)books\",\"actions\":[\"*\"],\"collections\":[\"(?=b)books\"],\"value\":\"regexla-0022\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"(?=b)books\"],\"description\":\"(?=b)books\",\"expires_at\":64723363199,\"id\":19,\"value\":\"regexla-0022\"}"
+  },
+  {
+   "id": "auth-regex-lookahead",
+   "kind": "auth",
+   "method": "GET",
+   "route": "/collections/:collection",
+   "params": {
+    "collection": "books"
+   },
+   "key": "regexla-0022",
+   "body": null,
+   "status": 200,
+   "response": null
+  },
+  {
+   "id": "create-bom-body",
+   "kind": "keys",
+   "method": "POST",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": "﻿{\"description\":\"bom\",\"actions\":[\"*\"],\"collections\":[\"*\"],\"value\":\"bom-0023\"}",
+   "status": 201,
+   "response": "{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"bom\",\"expires_at\":64723363199,\"id\":20,\"value\":\"bom-0023\"}"
+  },
+  {
+   "id": "list-final",
+   "kind": "keys",
+   "method": "GET",
+   "route": "/keys",
+   "params": {},
+   "key": "tsauth-boot-key-v31",
+   "body": null,
+   "status": 200,
+   "response": "{\"keys\":[{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"admin key\",\"expires_at\":64723363199,\"id\":0,\"value_prefix\":\"306O\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"search books (patched)\",\"expires_at\":64723363199,\"id\":1,\"value_prefix\":\"sear\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"empty value\",\"expires_at\":64723363199,\"id\":10,\"value_prefix\":\"\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*books\"],\"description\":\"bad regex\",\"expires_at\":64723363199,\"id\":11,\"value_prefix\":\"badr\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"ñandú\",\"expires_at\":64723363199,\"id\":13,\"value_prefix\":\"ñan\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"search any\",\"expires_at\":64723363199,\"id\":14,\"value_prefix\":\"mult\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"expired search\",\"expires_at\":1606542716,\"id\":15,\"value_prefix\":\"exps\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"(?i)books\"],\"description\":\"(?i)books\",\"expires_at\":64723363199,\"id\":17,\"value_prefix\":\"rege\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"(?:bo)oks\"],\"description\":\"(?:bo)oks\",\"expires_at\":64723363199,\"id\":18,\"value_prefix\":\"rege\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"(?=b)books\"],\"description\":\"(?=b)books\",\"expires_at\":64723363199,\"id\":19,\"value_prefix\":\"rege\"},{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"books\"],\"description\":\"patched\",\"expires_at\":2237712220,\"id\":2,\"value_prefix\":\"allk\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"bom\",\"expires_at\":64723363199,\"id\":20,\"value_prefix\":\"bom-\"},{\"actions\":[\"collections:*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"collections\",\"expires_at\":64723363199,\"id\":3,\"value_prefix\":\"coll\"},{\"actions\":[\"documents:search\",\"collections:get\"],\"autodelete\":false,\"collections\":[\"bo.*\"],\"description\":\"regex\",\"expires_at\":64723363199,\"id\":4,\"value_prefix\":\"rege\"},{\"actions\":[\"*\"],\"autodelete\":false,\"collections\":[\"*\"],\"description\":\"expired\",\"expires_at\":1606542716,\"id\":5,\"value_prefix\":\"expi\"},{\"actions\":[\"*\"],\"autodelete\":true,\"collections\":[\"*\"],\"description\":\"expired autodelete\",\"expires_at\":1606542716,\"id\":6,\"value_prefix\":\"expa\"},{\"actions\":[\"documents:*\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"documents\",\"expires_at\":64723363199,\"id\":7,\"value_prefix\":\"docs\"},{\"actions\":[\"documents:search\"],\"autodelete\":false,\"collections\":[\"books\"],\"description\":\"joins\",\"expires_at\":64723363199,\"id\":8,\"value_prefix\":\"join\"},{\"actions\":[\"collections:create\"],\"autodelete\":false,\"collections\":[\"newcoll\"],\"description\":\"create newcoll\",\"expires_at\":64723363199,\"id\":9,\"value_prefix\":\"crea\"}]}"
+  }
+ ]
+}
