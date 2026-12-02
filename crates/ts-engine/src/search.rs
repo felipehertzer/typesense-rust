@@ -27,6 +27,9 @@ use ts_search::text::{self, FIELD_MAX_WEIGHT, ParsedQuery, SearchField, TextOpti
 /// v31 `Index::DEFAULT_TOPSTER_SIZE`.
 const DEFAULT_TOPSTER_SIZE: usize = 250;
 
+/// Below this many documents, scoring them all is as quick as weighing their blocks first.
+const BLOCK_RANKING_MIN: u64 = 4 * ts_index::columns::BOUND_BLOCK as u64;
+
 fn now_us() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_micros() as u64)
 }
@@ -1619,6 +1622,12 @@ fn search_pass(
         first_hit = merged.first().and_then(|(hits, _)| hits.first()).map(|r| r.seq_id);
         group_of = Some(grouped.group_of);
     } else {
+        // Ranked first by a numeric field, a large unscored set is read a block at a time from the best bound, and
+        // stops once no block can rank above what it kept (a newest-first wildcard of 8.9M documents scored them all).
+        let by_blocks = match (&hybrid_info, &best) {
+            (None, None) if ids.len() > BLOCK_RANKING_MIN => sorter.first_column(),
+            _ => None,
+        };
         // A hybrid search ranks only the results it kept (v31's topster); `found` counts them all.
         let mut ranked = match (&hybrid_info, &best) {
             (Some(_), Some(b)) => rank::top_k(b.keys().copied(), topster_size, |id| score_of(&ix, id)),
@@ -1634,7 +1643,10 @@ fn search_pass(
                 };
                 rank::top_k(pick, topster_size, |id| score_of(&ix, id))
             }
-            _ => rank::top_k(ids.iter(), topster_size, |id| score_of(&ix, id)),
+            _ => match by_blocks {
+                Some((col, asc)) => rank::top_k_by_blocks(&ids, topster_size, col, asc, |id| score_of(&ix, id)),
+                None => rank::top_k(ids.iter(), topster_size, |id| score_of(&ix, id)),
+            },
         };
         match &diversity {
             Some(d) => apply_buckets_diversified(&mut ranked, &sorts, &ix, d)?,

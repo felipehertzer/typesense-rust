@@ -5,7 +5,7 @@ use roaring::RoaringBitmap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use ts_index::Index;
-use ts_index::columns::STR_RANK_NOT_FOUND;
+use ts_index::columns::{BOUND_BLOCK, STR_RANK_NOT_FOUND, SortColumn};
 use ts_query::params::TextMatchType;
 
 #[derive(Debug, Clone)]
@@ -292,6 +292,16 @@ impl<'a> Sorter<'a> {
         self.score_v(seq_id, text_match, 0.0)
     }
 
+    /// The first sort's column and whether it is ascending, when the order can be read off the column's block
+    /// bounds: a numeric field whose missing values rank last (they score `i64::MIN` either way).
+    pub fn first_column(&self) -> Option<(&'a SortColumn, bool)> {
+        let s = self.sorts.first()?;
+        match (&s.kind, self.num[0]) {
+            (SortKind::Numeric(_), Some(col)) if s.missing != Missing::First => Some((col, s.asc)),
+            _ => None,
+        }
+    }
+
     pub fn score_v(&self, seq_id: u32, text_match: i64, vector_distance: f32) -> Scored {
         let ix = self.ix;
         let mut scores = [0i64; 3];
@@ -436,27 +446,81 @@ pub fn top_k(ids: impl IntoIterator<Item = u32>, k: usize, mut scorer: impl FnMu
     if k == 0 {
         return Vec::new();
     }
-    let best_first = |a: &Scored, b: &Scored| b.cmp(a);
     let mut buf: Vec<Scored> = Vec::with_capacity(2 * k);
     let mut floor: Option<Scored> = None;
     for id in ids {
-        let s = scorer(id);
-        if floor.is_some_and(|f| s <= f) {
-            continue;
+        offer(&mut buf, &mut floor, k, scorer(id));
+    }
+    keep_best(&mut buf, k);
+    buf.sort_by(|a, b| b.cmp(a));
+    buf
+}
+
+/// `top_k` of a set ranked first by a numeric column: its blocks of seq ids are read best bound first (the highest
+/// value, the lowest when ascending), and the walk stops at the first block whose documents cannot rank above the
+/// `k`-th kept. A newest-first search of millions of documents reads a few blocks. The result is `top_k`'s.
+pub fn top_k_by_blocks(
+    ids: &RoaringBitmap,
+    k: usize,
+    col: &SortColumn,
+    asc: bool,
+    mut scorer: impl FnMut(u32) -> Scored,
+) -> Vec<Scored> {
+    let Some(last) = ids.max() else { return Vec::new() };
+    if k == 0 {
+        return Vec::new();
+    }
+    let size = BOUND_BLOCK as u32;
+    let span = |b: u32| b * size..=(b * size).saturating_add(size - 1);
+    // The best first score a document of each block can have; one without a value scores i64::MIN.
+    let mut blocks: Vec<(i64, u32)> = (0..=last / size)
+        .filter(|b| ids.range_cardinality(span(*b)) > 0)
+        .map(|b| {
+            let best =
+                col.block_bound(b as usize).map_or(i64::MIN, |(hi, lo)| if asc { lo.wrapping_neg() } else { hi });
+            (best, b)
+        })
+        .collect();
+    blocks.sort_unstable_by_key(|b| std::cmp::Reverse(b.0));
+    let mut buf: Vec<Scored> = Vec::with_capacity(2 * k);
+    let mut floor: Option<Scored> = None;
+    for (best, b) in blocks {
+        if floor.is_some_and(|f| best < f.scores[0]) {
+            break;
         }
-        buf.push(s);
-        if buf.len() >= 2 * k {
-            buf.select_nth_unstable_by(k - 1, best_first);
-            buf.truncate(k);
+        for id in ids.range(span(b)) {
+            offer(&mut buf, &mut floor, k, scorer(id));
+        }
+        // The `k`-th after each block, so the next block is weighed against the best floor yet.
+        if buf.len() >= k {
+            keep_best(&mut buf, k);
             floor = Some(buf[k - 1]);
         }
     }
+    keep_best(&mut buf, k);
+    buf.sort_by(|a, b| b.cmp(a));
+    buf
+}
+
+/// Keeps `s` unless it is not better than the floor (the `k`-th of the last cut); cuts back to the best `k` each time
+/// `2k` are held.
+fn offer(buf: &mut Vec<Scored>, floor: &mut Option<Scored>, k: usize, s: Scored) {
+    if floor.is_some_and(|f| s <= f) {
+        return;
+    }
+    buf.push(s);
+    if buf.len() >= 2 * k {
+        keep_best(buf, k);
+        *floor = Some(buf[k - 1]);
+    }
+}
+
+/// The best `k` of `buf`, in no order.
+fn keep_best(buf: &mut Vec<Scored>, k: usize) {
     if buf.len() > k {
-        buf.select_nth_unstable_by(k - 1, best_first);
+        buf.select_nth_unstable_by(k - 1, |a, b| b.cmp(a));
         buf.truncate(k);
     }
-    buf.sort_by(best_first);
-    buf
 }
 
 #[cfg(test)]
@@ -507,6 +571,47 @@ mod tests {
                 want.sort_by(|a, b| b.cmp(a));
                 want.truncate(k);
                 assert_eq!(got, want, "n {n}, k {k}");
+            }
+        }
+    }
+
+    /// Read by blocks, a set ranks as `top_k` ranks it, whatever the direction, the gaps, the missing values and the
+    /// ties: random columns over several blocks, with stale bounds left by removed and lowered values.
+    #[test]
+    fn top_k_by_blocks_is_top_k() {
+        let mut r = Mt19937::new(7);
+        for round in 0..60u32 {
+            let mut ix = Index::new();
+            let n = BOUND_BLOCK as u32 * (1 + r.next_u32() % 5) + r.next_u32() % 999;
+            let mut col = SortColumn::default();
+            for id in 0..n {
+                // Ties (a few values) in some rounds, spread values in others; some documents without one.
+                if !r.next_u32().is_multiple_of(10) {
+                    let v = if round.is_multiple_of(2) {
+                        i64::from(r.next_u32() % 7)
+                    } else {
+                        i64::from(r.next_u32()) - (1 << 31)
+                    };
+                    col.set(id, v);
+                }
+            }
+            for _ in 0..n / 50 {
+                let id = r.next_u32() % n;
+                if r.next_u32().is_multiple_of(2) { col.remove(id) } else { col.set(id, -5) }
+            }
+            ix.sort.insert("x".into(), col);
+            let ids: RoaringBitmap = (0..n).filter(|_| !r.next_u32().is_multiple_of(3)).collect();
+            for asc in [false, true] {
+                let mut second = SortSpec::new(SortKind::SeqId, false);
+                second.asc = round.is_multiple_of(3);
+                let sorts = vec![SortSpec::new(SortKind::Numeric("x".into()), asc), second];
+                let sorter = Sorter::new(&sorts, &ix);
+                let (col, col_asc) = sorter.first_column().expect("a numeric first sort");
+                for k in [1, 10, 250, 5000] {
+                    let want = top_k(ids.iter(), k, |id| sorter.score(id, 0));
+                    let got = top_k_by_blocks(&ids, k, col, col_asc, |id| sorter.score(id, 0));
+                    assert_eq!(got, want, "round {round} asc {asc} k {k}");
+                }
             }
         }
     }

@@ -9,17 +9,26 @@ use std::sync::{Arc, OnceLock};
 /// No value.
 const NONE: i64 = i64::MIN;
 
+/// Seq ids a `SortColumn` bound covers.
+pub const BOUND_BLOCK: usize = 4096;
+
+/// A block without a value: its highest is the lowest there is and its lowest the highest.
+const NO_BOUND: (i64, i64) = (NONE, i64::MAX);
+
 /// v31 `sort_index` for one field: seq_id → value (floats via `float_to_int64`, bools 0/1). A missing value
 /// is `i64::MIN`, the value sorting treats as missing.
 #[derive(Debug, Clone)]
 pub struct SortColumn {
     vals: CowVec<i64>,
+    /// For each `BOUND_BLOCK` seq ids, the highest and lowest value set in them. They only widen: a value removed or
+    /// lowered leaves them as they were, still bounds, so a search that skips a block by them skips nothing it needs.
+    bounds: CowVec<(i64, i64)>,
     count: usize,
 }
 
 impl Default for SortColumn {
     fn default() -> Self {
-        SortColumn { vals: CowVec::new(NONE), count: 0 }
+        SortColumn { vals: CowVec::new(NONE), bounds: CowVec::new(NO_BOUND), count: 0 }
     }
 }
 
@@ -37,6 +46,16 @@ impl SortColumn {
             (true, false) => self.count -= 1,
             _ => {}
         }
+        if v != NONE {
+            let b = self.bounds.get_mut(seq_id as usize / BOUND_BLOCK);
+            *b = (b.0.max(v), b.1.min(v));
+        }
+    }
+
+    /// The highest and lowest value of block `block` (seq ids `block * BOUND_BLOCK` on), or None when it has none:
+    /// every value in it is within them.
+    pub fn block_bound(&self, block: usize) -> Option<(i64, i64)> {
+        self.bounds.get(block).copied().filter(|b| b.0 != NONE)
     }
 
     pub fn remove(&mut self, seq_id: u32) {
@@ -61,17 +80,22 @@ impl SortColumn {
     pub fn shrink_to_fit(&mut self) {}
 
     pub fn heap_bytes(&self) -> usize {
-        self.vals.heap_bytes()
+        self.vals.heap_bytes() + self.bounds.heap_bytes()
     }
 
     pub fn save(&self, w: &mut dyn std::io::Write) -> std::io::Result<()> {
         crate::persist::put_i64s(w, &self.vals.to_vec())
     }
 
+    /// The bounds are not saved: they are read off the values, exact again after a restart.
     pub fn load(r: &mut dyn std::io::Read) -> std::io::Result<Self> {
         let vals = crate::persist::get_i64s(r)?;
         let count = vals.iter().filter(|v| **v != NONE).count();
-        Ok(Self { vals: CowVec::from_vec(vals, NONE), count })
+        let bounds = vals
+            .chunks(BOUND_BLOCK)
+            .map(|block| block.iter().filter(|v| **v != NONE).fold(NO_BOUND, |(hi, lo), v| (hi.max(*v), lo.min(*v))))
+            .collect();
+        Ok(Self { vals: CowVec::from_vec(vals, NONE), bounds: CowVec::from_vec(bounds, NO_BOUND), count })
     }
 }
 
