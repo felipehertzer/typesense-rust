@@ -1231,6 +1231,29 @@ impl Collection {
         })
     }
 
+    /// The filter's matches among `within` only, reading only those documents; `Ok(None)` when a leaf's result
+    /// depends on the documents it is given (`ts_search::candidate_independent`) and the whole filter is needed.
+    pub fn filter_among(
+        &self,
+        filter_query: &str,
+        peers: &dyn Peers,
+        validate_field_names: bool,
+        within: &RoaringBitmap,
+    ) -> ApiResult<Option<RoaringBitmap>> {
+        let ctx = FilterCtx {
+            peers,
+            validate_field_names,
+            max_filter_by_candidates: ts_query::params::DEFAULT_FILTER_BY_CANDIDATES,
+            budget: None,
+        };
+        self.evaluate_filter(filter_query, &ctx, ts_search::joins_another, |node, c| {
+            if !ts_search::candidate_independent(node, c) {
+                return Ok(None);
+            }
+            Ok(Some(ts_search::evaluate_within(node, c, within)?.ids))
+        })
+    }
+
     /// About how many documents the filter matches (`ts_search::estimate`: ranges count as the whole collection) when
     /// `filter_within` can evaluate it among candidates; `Ok(None)` when it cannot.
     pub fn lazy_filter_estimate(

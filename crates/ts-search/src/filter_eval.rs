@@ -275,6 +275,33 @@ pub fn numeric_only(node: &FilterNode, c: &EvalContext<'_>) -> bool {
     }
 }
 
+/// Whether no leaf's result depends on the documents it is given: no join, object filter, `id`, prefix value (it
+/// picks its candidate terms among them, #2699) or text expression. Its result among candidates is then its whole
+/// result among them, so `evaluate_within` needs to read only those.
+pub fn candidate_independent(node: &FilterNode, c: &EvalContext<'_>) -> bool {
+    if node.is_object_filter_root {
+        return false;
+    }
+    match &node.kind {
+        FilterNodeKind::Operator { left, right, .. } => {
+            candidate_independent(left, c) && candidate_independent(right, c)
+        }
+        FilterNodeKind::Filter(f) => {
+            f.referenced_collection_name.is_empty()
+                && !f.is_ignored_filter
+                && !f.expression
+                && f.field_name != "id"
+                && c.schema.field(&f.field_name).is_some_and(|fd| {
+                    fd.index
+                        && (fd.is_integer()
+                            || fd.is_float()
+                            || fd.is_bool()
+                            || (fd.is_string() && !f.values.iter().any(|v| v.ends_with('*'))))
+                })
+        }
+    }
+}
+
 fn validate(node: &FilterNode, c: &EvalContext<'_>) -> ApiResult<()> {
     match &node.kind {
         FilterNodeKind::Operator { left, right, .. } => {

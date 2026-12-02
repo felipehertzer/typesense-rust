@@ -188,6 +188,37 @@ fn sorted_by_a_field_it_ranks_by_that_field_alone() {
 }
 
 #[test]
+fn eval_expressions_rank_the_filtered_matches_as_over_the_whole_collection() {
+    let fx = Fx::new("eval-within");
+    fx.collection(
+        "news",
+        json!([{"name": "title", "type": "string"}, {"name": "year", "type": "int32"}]),
+        &[
+            json!({"id": "1", "title": "red apple harvest", "year": 2020}),
+            json!({"id": "2", "title": "apple red sale", "year": 2021}),
+            json!({"id": "3", "title": "green apricot", "year": 2022}),
+            json!({"id": "4", "title": "red apple pie", "year": 2023}),
+            json!({"id": "5", "title": "pear", "year": 2024}),
+        ],
+    );
+    let ids = |sort: &str| -> Vec<String> {
+        let r = fx
+            .search("news", &[("q", "*"), ("query_by", "title"), ("filter_by", "year:<2024"), ("sort_by", sort)])
+            .expect("search");
+        r["hits"]
+            .as_array()
+            .expect("hits")
+            .iter()
+            .map(|h| h["document"]["id"].as_str().expect("id").to_string())
+            .collect()
+    };
+    // A phrase, then a word: read among the filter's four matches, scored as over all five.
+    assert_eq!(ids("_eval([(title:[`\"red apple\"`]):3,(title:red):1]):desc,year:desc"), v(&["4", "1", "2", "3"]));
+    // A prefix expects its terms from the whole collection, so it is read there.
+    assert_eq!(ids("_eval([(title:apri*):1]):desc,year:desc"), v(&["3", "4", "2", "1"]));
+}
+
+#[test]
 fn or_and_not() {
     let fx = sample("or-not");
     assert_eq!(fx.bq("docs", TT, "contoso OR orbix"), v(&["1", "2", "3", "6"]));

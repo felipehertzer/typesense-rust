@@ -13,8 +13,8 @@ pub mod refs;
 pub mod text;
 
 pub use filter_eval::{
-    EvalContext, FilterOut, JoinContext, NoJoins, estimate, evaluate, evaluate_with_refs, evaluate_within,
-    joins_another, numeric_only,
+    EvalContext, FilterOut, JoinContext, NoJoins, candidate_independent, estimate, evaluate, evaluate_with_refs,
+    evaluate_within, joins_another, numeric_only,
 };
 
 /// The tests' random numbers: xorshift64 from `seed`, each call a number below its `n` (repeatable, no crate).

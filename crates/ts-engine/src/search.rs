@@ -378,8 +378,9 @@ fn standardize_sort(
     is_vector: bool,
     peers: &dyn Peers,
     joined: &std::collections::HashMap<String, RoaringBitmap>,
+    within: Option<&RoaringBitmap>,
 ) -> ApiResult<Vec<SortSpec>> {
-    standardize_sort_fields(coll, &a.sort_fields, a, is_wildcard, is_vector, peers, false, joined)
+    standardize_sort_fields(coll, &a.sort_fields, a, is_wildcard, is_vector, peers, false, joined, within)
 }
 
 /// The `sort_by` of a reference include (`$Coll(..., sort_by: …)`), standardized against `coll` as v31's
@@ -391,11 +392,12 @@ pub(crate) fn standardize_include_sort(
 ) -> ApiResult<Vec<SortSpec>> {
     let ctx = ts_query::params::InitContext { stopwords_set: String::new(), start_ts: 0, enable_lazy_filter: false };
     let a = SearchArgs::defaults(String::new(), &ctx);
-    standardize_sort_fields(coll, sort_fields, &a, false, false, peers, false, &std::collections::HashMap::new())
+    standardize_sort_fields(coll, sort_fields, &a, false, false, peers, false, &std::collections::HashMap::new(), None)
 }
 
 /// `validate_and_standardize_sort_fields` over `sort_fields`; `is_reference` for the inner sort of
-/// `$Coll(...)`, validated against `Coll` and given no defaults.
+/// `$Coll(...)`, validated against `Coll` and given no defaults. `within`: the documents the search's filter
+/// matched, the only ones an `_eval` expression is read among when that gives the same scores.
 #[allow(clippy::too_many_arguments)]
 fn standardize_sort_fields(
     coll: &Collection,
@@ -406,6 +408,7 @@ fn standardize_sort_fields(
     peers: &dyn Peers,
     is_reference: bool,
     joined: &std::collections::HashMap<String, RoaringBitmap>,
+    within: Option<&RoaringBitmap>,
 ) -> ApiResult<Vec<SortSpec>> {
     let state = coll.state();
     let mut out: Vec<SortSpec> = Vec::new();
@@ -426,11 +429,18 @@ fn standardize_sort_fields(
                 return Err(ApiError::bad_request("Reference `sort_by` is malformed."));
             };
             let no_joins = std::collections::HashMap::new();
-            let inner_specs =
-                standardize_sort_fields(&ref_coll, &ref_fields, a, is_wildcard, is_vector, peers, true, &no_joins)
-                    .map_err(|e| {
-                        ApiError::new(e.code, format!("Referenced collection `{canonical}`: {}", e.message))
-                    })?;
+            let inner_specs = standardize_sort_fields(
+                &ref_coll,
+                &ref_fields,
+                a,
+                is_wildcard,
+                is_vector,
+                peers,
+                true,
+                &no_joins,
+                None,
+            )
+            .map_err(|e| ApiError::new(e.code, format!("Referenced collection `{canonical}`: {}", e.message)))?;
             for c in &s.nested_join_collection_names {
                 if peers.collection(c).is_none() {
                     return Err(ApiError::bad_request(format!("Referenced collection `{c}` in `sort_by` not found.")));
@@ -475,8 +485,17 @@ fn standardize_sort_fields(
                 if e.is_empty() {
                     return Err(ApiError::bad_request("The eval expression in sort_by is empty."));
                 }
-                let ids = coll
-                    .filter_ids(e, peers, a.validate_field_names)
+                // Only the search's matches are ranked, so an expression is read among them when that scores
+                // them the same: over the whole index, a phrase of common words cost seconds for a few hundred hits.
+                let among = match within {
+                    Some(w) => coll.filter_among(e, peers, a.validate_field_names, w),
+                    None => Ok(None),
+                };
+                let ids = among
+                    .and_then(|ids| match ids {
+                        Some(ids) => Ok(ids),
+                        None => coll.filter_ids(e, peers, a.validate_field_names),
+                    })
                     .map_err(|err| ApiError::new(err.code, "Error parsing eval expression in sort_by clause."))?;
                 exprs.push((ids, s.eval_scores.get(i).copied().unwrap_or(1)));
             }
@@ -1100,11 +1119,21 @@ fn search_pass(
     // of 100, the default score of a wildcard search (index.cpp:6990).
     let sort_wildcard = is_wildcard && (!qa.raw_query.is_empty() || curation_plan.is_some()) && bool_eval.is_none();
     let sorts = if curated.sort_by.is_empty() {
-        standardize_sort(coll, a, sort_wildcard, vector_plan.is_some(), peers, &joined)?
+        standardize_sort(coll, a, sort_wildcard, vector_plan.is_some(), peers, &joined, filter.as_ref())?
     } else {
         let fields = ts_query::params::parse_sort_by(&curated.sort_by)
             .ok_or_else(|| ApiError::bad_request("Parameter `sort_by` is malformed."))?;
-        standardize_sort_fields(coll, &fields, a, sort_wildcard, vector_plan.is_some(), peers, false, &joined)?
+        standardize_sort_fields(
+            coll,
+            &fields,
+            a,
+            sort_wildcard,
+            vector_plan.is_some(),
+            peers,
+            false,
+            &joined,
+            filter.as_ref(),
+        )?
     };
     // v31 (collection.cpp:3393): every synonym set of the search must exist; then `synonym_reduction` of the
     // query's tokens in the first `query_by` field's locale (index.cpp:3912).
