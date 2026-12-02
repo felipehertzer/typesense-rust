@@ -2561,12 +2561,14 @@ pub fn aux_text_match_scores(
 /// `aux_text_match_scores` for a boolean query's words (`boolean::RankWord`; not in v31): the same score as `q`'s, each
 /// word a query token with no typos (cost 0). A word's lists in a field are one token there: of a pattern's matches,
 /// the one the document holds most often; an `ingress:` word's positions are those of the first paragraph (a string
-/// field's; an array's are all its own). `seq_ids` ascending.
+/// field's; an array's are all its own). `seq_ids` ascending. Stops when `budget` is spent (v31 `search_cutoff_ms`):
+/// the scores cover the documents before that point.
 pub fn word_text_match_scores(
     fields: &[SearchField],
     words: &[crate::boolean::RankWord<'_>],
     seq_ids: &[u32],
     o: &TextOptions,
+    budget: Option<&crate::budget::Budget>,
 ) -> Vec<i64> {
     debug_assert!(seq_ids.is_sorted(), "the cursors only move forward");
     let num_search_fields = fields.len().min(100);
@@ -2587,6 +2589,7 @@ pub fn word_text_match_scores(
     let (mut buf, mut best): (Vec<u32>, Vec<u32>) = (Vec::new(), Vec::new());
     seq_ids
         .iter()
+        .take_while(|_| !budget.is_some_and(|b| b.tick(1024)))
         .map(|&seq_id| {
             let ScoreScratch { flat, spans } = &mut scratch;
             flat.clear();

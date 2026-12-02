@@ -642,7 +642,10 @@ fn standardize_sort_fields(
             push_union(&mut out, i);
         }
     }
-    if !has(|k| matches!(k, SortKind::TextMatch), &out) && !is_wildcard && out.len() < 3 {
+    // A boolean search ordered by `sort_by` alone (not in v31) is a filter with an order: the text match is not
+    // appended as a tie-break, which would score every match. `_text_match` in `sort_by` still asks for it.
+    let boolean_ordered = !a.boolean_query.trim().is_empty() && matches!(a.raw_query.trim(), "" | "*");
+    if !has(|k| matches!(k, SortKind::TextMatch), &out) && !is_wildcard && !boolean_ordered && out.len() < 3 {
         out.push(SortSpec::new(SortKind::TextMatch, false));
     }
     // Only a semantic search (wildcard with a vector query) gets `_vector_distance` appended.
@@ -1308,17 +1311,21 @@ fn search_pass(
         // the documents another route found the same way: `compute_aux_scores`).
         let ids = filter_ids.unwrap_or_else(|| ix.seq_ids.clone()) - hidden;
         let words = eval.rank_words().map_err(ApiError::bad_request)?;
-        let fields = boolean_rank_fields(&state, a, &eval.default_field_names(), &words);
-        let opts = text_options(a, &state, drop_tokens);
-        let seqs: Vec<u32> = ids.iter().collect();
-        let scores = text::word_text_match_scores(&fields, &words, &seqs, &opts);
-        let sorter = rank::Sorter::new(&sorts, &ix);
-        let mut b = text::IdMap::with_capacity_and_hasher(seqs.len(), Default::default());
-        for (id, s) in seqs.iter().zip(scores) {
-            b.insert(*id, sorter.score(*id, s));
-        }
         bool_words = words.len();
-        best = Some(b);
+        // Scored only when the order reads the text match: sorted by fields alone, the scores of every match
+        // decided nothing and cost minutes (`a*` scored nine million documents against each word it expands to).
+        if sorts.iter().any(|s| matches!(s.kind, SortKind::TextMatch)) {
+            let fields = boolean_rank_fields(&state, a, &eval.default_field_names(), &words);
+            let opts = text_options(a, &state, drop_tokens);
+            let seqs: Vec<u32> = ids.iter().collect();
+            let scores = text::word_text_match_scores(&fields, &words, &seqs, &opts, Some(&budget));
+            let sorter = rank::Sorter::new(&sorts, &ix);
+            let mut b = text::IdMap::with_capacity_and_hasher(seqs.len(), Default::default());
+            for (id, s) in seqs.iter().zip(scores) {
+                b.insert(*id, sorter.score(*id, s));
+            }
+            best = Some(b);
+        }
         ids
     } else {
         filter_ids.unwrap_or_else(|| ix.seq_ids.clone()) - hidden

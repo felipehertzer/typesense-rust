@@ -200,7 +200,8 @@ a body that does not parse. The differences fall into five groups.
 
 - `boolean_query`: `AND`, `OR`, `NOT`, phrases, wildcards, `NEAR/n`, `ONEAR/n` and `ATLEAST/n`, `field:` prefixes,
   `caseSensitive:` and `ingress:` (a text's first paragraph). The same expressions work in `filter_by` as
-  `field:(expr)`. These results rank exactly as `q` ranks them.
+  `field:(expr)`. These results rank exactly as `q` ranks them; ordered by `sort_by` fields alone (with `q` empty or
+  `*`), they are not scored, and `_text_match` in `sort_by` asks for the score.
 - Field options `case_sensitive` (also index each word as written) and `ingress` (also index the first paragraph).
 - Joins can name the reference field when a collection has two references to the same collection:
   `$people.editor_id(name:=Ann)`, in `filter_by`, `include_fields`, `sort_by` and `facet_by`.

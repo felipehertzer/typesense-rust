@@ -154,6 +154,40 @@ fn words_side_by_side_are_and() {
 }
 
 #[test]
+fn sorted_by_a_field_it_ranks_by_that_field_alone() {
+    let fx = Fx::new("sorted-by-field");
+    fx.collection(
+        "news",
+        json!([{"name": "title", "type": "string"}, {"name": "year", "type": "int32"}]),
+        &[
+            json!({"id": "1", "title": "Contoso Contoso Contoso outage", "year": 2020}),
+            json!({"id": "2", "title": "Contoso results", "year": 2024}),
+            json!({"id": "3", "title": "Orbix", "year": 2025}),
+        ],
+    );
+    let ids = |r: &Value| -> Vec<String> {
+        r["hits"]
+            .as_array()
+            .expect("hits")
+            .iter()
+            .map(|h| h["document"]["id"].as_str().expect("id").to_string())
+            .collect()
+    };
+
+    let by_year = fx
+        .search("news", &[("q", "*"), ("query_by", "title"), ("boolean_query", "contos*"), ("sort_by", "year:desc")])
+        .expect("search");
+    assert_eq!(ids(&by_year), v(&["2", "1"]));
+    // No order reads the text match, so no hit reports one.
+    assert!(by_year["hits"][0].get("text_match").is_none(), "{by_year}");
+
+    let by_text =
+        fx.search("news", &[("q", "*"), ("query_by", "title"), ("boolean_query", "contos*")]).expect("search");
+    assert_eq!(by_text["found"], json!(2));
+    assert!(by_text["hits"][0]["text_match"].as_i64().is_some_and(|m| m > 0), "{by_text}");
+}
+
+#[test]
 fn or_and_not() {
     let fx = sample("or-not");
     assert_eq!(fx.bq("docs", TT, "contoso OR orbix"), v(&["1", "2", "3", "6"]));
