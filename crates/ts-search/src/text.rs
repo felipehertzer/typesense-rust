@@ -999,6 +999,17 @@ pub struct TextOptions {
     /// `max_extra_prefix` / `max_extra_suffix`: how many bytes an infix match may have before / after the query.
     pub max_extra_prefix: usize,
     pub max_extra_suffix: usize,
+    /// The search's stopword set (`stopwords`), already taken out of the typed query; the tokens a split or a join
+    /// of them makes go through it too.
+    pub stopwords: Option<std::collections::BTreeSet<String>>,
+}
+
+impl TextOptions {
+    /// Whether `token` is one of the search's stopwords, as the query's parse reads them (a field kept as written
+    /// compares its token lowercased).
+    pub fn is_stopword(&self, token: &str) -> bool {
+        self.stopwords.as_ref().is_some_and(|s| s.contains(token) || s.contains(&token.to_lowercase()))
+    }
 }
 
 /// v31 `token_positions_t`.
@@ -1708,7 +1719,11 @@ impl<'a, F: FnMut(u32, i64) -> Scored> TextSearch<'a, F> {
             || (self.results.ids.is_empty() && o.split_join_tokens == Enable::Fallback)
         {
             let orig_values: Vec<String> = query_tokens.iter().map(|t| t.value.clone()).collect();
-            if let Some(resolved) = self.fields.iter().find_map(|f| self.resolve_space_as_typos(&orig_values, f)) {
+            let resolved = self.fields.iter().find_map(|f| self.resolve_space_as_typos(&orig_values, f));
+            // A split or a join is the query's words too, so a stopword it makes goes as the typed ones did (v31
+            // searched and highlighted it: typesense#3210, `zoeken` split into `zoek en` with `en` a stopword).
+            let resolved = resolved.map(|r| r.into_iter().filter(|t| !o.is_stopword(t)).collect::<Vec<_>>());
+            if let Some(resolved) = resolved.filter(|r| !r.is_empty()) {
                 let last = resolved.len() - 1;
                 let tokens: Vec<QToken> = resolved
                     .iter()
@@ -2717,6 +2732,7 @@ mod tests {
             split_join_tokens: Enable::Off,
             max_extra_prefix: i16::MAX as usize,
             max_extra_suffix: i16::MAX as usize,
+            stopwords: None,
         }
     }
 

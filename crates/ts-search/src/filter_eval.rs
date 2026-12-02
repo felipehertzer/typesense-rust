@@ -1032,6 +1032,7 @@ fn prefix_candidates(
         split_join_tokens: ts_query::params::Enable::Off,
         max_extra_prefix: i16::MAX as usize,
         max_extra_suffix: i16::MAX as usize,
+        stopwords: None,
     };
     let last = tokens.len() - 1;
     let qtokens: Vec<QToken> = tokens

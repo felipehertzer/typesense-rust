@@ -1219,7 +1219,8 @@ fn search_pass(
         // Every group field was skipped (`validate_field_names: false`): v31 returns no results.
         RoaringBitmap::new()
     } else if let Some(plan) = &text_plan {
-        let opts = text_options(a, &state, drop_tokens);
+        let mut opts = text_options(a, &state, drop_tokens);
+        opts.stopwords = if a.stopwords_set.is_empty() { None } else { peers.stopwords(&a.stopwords_set) };
         let excluded = exclusion_ids(&ix, plan) | hidden;
         // Ranked by a sort value first (`start_date:desc`, the text match breaking ties): the text match is computed
         // only for the documents that can reach the topster (`TextSearch::lazy_top`). Not under group_by (groups
@@ -2942,6 +2943,7 @@ fn text_options(a: &SearchArgs, state: &crate::collection::SchemaState, drop_mod
         split_join_tokens: a.split_join_tokens,
         max_extra_prefix: a.max_extra_prefix,
         max_extra_suffix: a.max_extra_suffix,
+        stopwords: None,
     }
 }
 

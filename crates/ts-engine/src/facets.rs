@@ -647,6 +647,7 @@ fn facet_query_values(
         split_join_tokens: Enable::Off,
         max_extra_prefix: i16::MAX as usize,
         max_extra_suffix: i16::MAX as usize,
+        stopwords: None,
     };
     let excluded = RoaringBitmap::new();
     let mut ts = TextSearch::new(ix, &fields, Some(ids), &excluded, &o, |id, _| Scored {

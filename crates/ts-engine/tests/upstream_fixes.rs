@@ -332,6 +332,49 @@ fn a_spread_out_synonym_match_does_not_outrank_an_exact_one() {
     }
 }
 
+/// typesense#3210 (still open): the tokens a split or a join makes go through the search's stopwords as the typed ones
+/// do. `zoeken`, split into `zoek en` with `en` a stopword, searches `zoek`: `en` is neither matched nor highlighted.
+#[test]
+fn a_split_query_word_leaves_out_its_stopwords() {
+    let fx = Fx::new("3210");
+    fx.m().upsert_stopword_set("stopwords_nl", &json!({"stopwords": ["en"], "locale": "nl"})).expect("stopwords");
+    fx.create(json!({"name": "s", "fields": [{"name": "title", "type": "string"}]}));
+    fx.write(
+        "s",
+        "create",
+        &[json!({"id": "1", "title": "opleiding zoeken"}), json!({"id": "2", "title": "opleiding zoek en vind"})],
+        "",
+    );
+    // Each hit's highlighted tokens, by id.
+    let matched = |q: &str, stopwords: bool| -> BTreeMap<String, Vec<String>> {
+        let mut params =
+            vec![("q", q), ("query_by", "title"), ("split_join_tokens", "always"), ("highlight_fields", "title")];
+        if stopwords {
+            params.push(("stopwords", "stopwords_nl"));
+        }
+        let r = fx.search("s", &params).unwrap_or_else(|e| panic!("{q}: {e}"));
+        r["hits"]
+            .as_array()
+            .expect("hits")
+            .iter()
+            .map(|h| {
+                let tokens = h["highlight"]["title"]["matched_tokens"].as_array().cloned().unwrap_or_default();
+                let tokens = tokens.iter().map(|t| t.as_str().expect("token").to_string()).collect();
+                (h["document"]["id"].as_str().expect("id").to_string(), tokens)
+            })
+            .collect()
+    };
+    let split = matched("opleiding zoeken", true);
+    assert_eq!(split.get("1").map(Vec::as_slice), Some(&["opleiding".to_string(), "zoeken".to_string()][..]));
+    assert_eq!(split.get("2").map(Vec::as_slice), Some(&["opleiding".to_string(), "zoek".to_string()][..]));
+    // Typed, the stopword was already out of the query.
+    let typed = matched("opleiding en zoek", true);
+    assert!(typed.values().all(|t| !t.iter().any(|w| w == "en")), "{typed:?}");
+    // Without a stopword set the split keeps both of its halves.
+    let plain = matched("opleiding zoeken", false);
+    assert!(plain.get("2").is_some_and(|t| t.iter().any(|w| w == "en")), "{plain:?}");
+}
+
 /// typesense#3118: a stemming dictionary's word with accents stems the token the tokenizer makes of it (lowercased,
 /// transliterated), on the default locale, so both spellings reach the root; ambiguous normalized words keep neither.
 #[test]
