@@ -724,6 +724,25 @@ fn q_with_case_sensitive_searches_as_written() {
     assert!(e.contains("not indexed as written"), "{e}");
 }
 
+/// Several words as written, each required (`drop_tokens_threshold` 0): the second word is looked for in the fields
+/// the first was found in, in their as-written index (before, it was looked for in the stemmed one, where `Apple`
+/// and `launches` are not words, and nothing was found).
+#[test]
+fn q_with_case_sensitive_finds_several_words_together() {
+    let fx = cased("q-case-words");
+    let q = |query: &str| {
+        fx.ids(
+            "docs",
+            &[("q", query), ("query_by", "title"), ("case_sensitive", "true"), ("drop_tokens_threshold", "0")],
+        )
+    };
+    assert_eq!(q("Apple launches"), v(&["1"]));
+    assert_eq!(q("Apple results"), v(&["4"]));
+    assert_eq!(q("apple cider"), v(&["4"]));
+    assert_eq!(q("apple launches"), NONE);
+    assert_eq!(q("APPLE shares"), v(&["3"]));
+}
+
 #[test]
 fn case_highlights_mark_the_spelling_matched_only() {
     let fx = cased("case-highlight");

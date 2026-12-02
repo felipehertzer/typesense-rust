@@ -2021,11 +2021,12 @@ impl<'a, F: FnMut(u32, i64) -> Scored> TextSearch<'a, F> {
         }
     }
 
-    /// v31 `Index::popular_fields_of_token`: fields holding `prev`, most documents first.
+    /// v31 `Index::popular_fields_of_token`: fields holding `prev`, most documents first. A field is looked up in
+    /// the index it is searched in (a `case_sensitive` field's as-written words), where `prev` was found.
     fn popular_fields_of_token(&self, prev: &str, num_search_fields: usize) -> Vec<usize> {
         let mut counts: Vec<(usize, usize)> = Vec::new();
         for i in 0..num_search_fields {
-            if let Some(postings) = self.ix.text.get(&self.fields[i].name).and_then(|tf| tf.get(prev)) {
+            if let Some(postings) = self.field_terms(&self.fields[i]).and_then(|tf| tf.get(prev)) {
                 counts.push((i, postings.len()));
             }
         }
