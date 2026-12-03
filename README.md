@@ -193,8 +193,8 @@ a body that does not parse. The differences fall into five groups.
   in the collection summary (`num_unindexed_documents`) instead of silently missing from searches; a full upsert
   indexes it again.
 - *Reported upstream.* The bugs in these Typesense issues and pull requests are fixed here: #1815, #2145, #2351,
-  #2434, #2518, #2594, #2653, #2699, #2803, #2828, #2852, #2877, #2936, #2947, #2991, #3004, #3026, #3037, #3066,
-  #3104, #3107, #3118, #3122, #3123, #3128, #3129, #3193, #3195, #3196, #3201 and #3210.
+  #2434, #2518, #2594, #2653, #2672, #2699, #2803, #2828, #2852, #2877, #2936, #2947, #2991, #3004, #3026, #3037,
+  #3066, #3104, #3107, #3118, #3122, #3123, #3128, #3129, #3193, #3195, #3196, #3201 and #3210.
 
 **Not in Typesense.**
 

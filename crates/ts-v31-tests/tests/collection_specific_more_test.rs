@@ -6802,7 +6802,9 @@ fn StemmingPhraseSearch() {
     // with phrase search
     results =
         search!(coll1, r#"" achievements of ""#, ["title"], "", EMPTY, EMPTY, [0], 10, 1, FREQUENCY, [false], 10).get();
-    assert_eq!(0 as usize, results["hits"].size());
+    // Deviation (typesense#2672): a phrase's words are stemmed as the field stems, so it matches all three; v31
+    // found none, not even the title that reads "Achievements of".
+    assert_eq!(3 as usize, results["hits"].size());
 }
 
 #[test]

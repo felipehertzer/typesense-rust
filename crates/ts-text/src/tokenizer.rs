@@ -403,7 +403,7 @@ pub fn tokenize(text: &str, options: TokenizerOptions<'_>) -> Result<Vec<String>
 }
 
 // tokenizer.cpp:69 and :110: these locales skip ICU.
-fn uses_default_path(locale: &str) -> bool {
+pub fn uses_default_path(locale: &str) -> bool {
     matches!(locale, "" | "en" | "de_en")
 }
 
