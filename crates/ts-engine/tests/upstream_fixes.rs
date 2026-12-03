@@ -285,6 +285,51 @@ fn dropping_a_wildcard_drops_the_fields_it_made_only() {
     );
 }
 
+/// typesense#3140 (still open): an alter the schema check refuses changes nothing, so the next alter goes through
+/// and what it adds is still there after a restart.
+#[test]
+fn a_refused_alter_changes_nothing() {
+    let mut fx = Fx::new("3140");
+    fx.create(json!({"name": "probe", "enable_nested_fields": true, "default_sorting_field": "n", "fields": [
+        {"name": "title", "type": "string"},
+        {"name": "n", "type": "int64"},
+        {"name": "tags", "type": "object[]", "optional": true},
+        {"name": "tags.updated_at", "type": "int64[]", "optional": true}]}));
+    let r = fx.write(
+        "probe",
+        "create",
+        &[json!({"id": "1", "title": "x", "n": 1, "tags": [{"updated_at": 1700000000}]})],
+        "",
+    );
+    assert_eq!(r[0]["success"], json!(true), "{r:?}");
+    let field = |fx: &Fx, name: &str| -> Option<Value> {
+        let s = fx.m().get("probe").expect("collection").summary_json();
+        s["fields"].as_array().expect("fields").iter().find(|f| f["name"] == name).cloned()
+    };
+
+    let mut sortable = json!({"fields": [
+        {"name": "tags.updated_at", "drop": true},
+        {"name": "tags.updated_at", "type": "int64[]", "optional": true, "sort": true}]});
+    let e = fx.m().alter_collection("probe", &mut sortable).expect_err("an int64[] field can't be sortable");
+    assert_eq!((e.code, e.message.as_str()), (400, "Field `tags.updated_at` cannot be a sortable field."));
+    assert_eq!(field(&fx, "tags.updated_at").expect("kept")["sort"], json!(false));
+
+    let mut unrelated = json!({"fields": [{"name": "video_url", "type": "string", "optional": true}]});
+    fx.m().alter_collection("probe", &mut unrelated).expect("the next alter");
+    let r = fx.write("probe", "upsert", &[json!({"id": "2", "title": "y", "n": 2, "video_url": "abc"})], "");
+    assert_eq!(r[0]["success"], json!(true), "{r:?}");
+    // The default sorting field can still be dropped: the check sees the schema the drop leaves.
+    let mut drop_default = json!({"fields": [{"name": "n", "drop": true}]});
+    fx.m().alter_collection("probe", &mut drop_default).expect("drop the default sorting field");
+
+    fx.restart();
+    assert!(field(&fx, "video_url").is_some(), "the field added after the refused alter was lost on restart");
+    assert_eq!(field(&fx, "tags.updated_at").expect("kept")["sort"], json!(false));
+    assert!(field(&fx, "n").is_none());
+    let r = fx.search("probe", &[("q", "abc"), ("query_by", "video_url")]).expect("search");
+    assert_eq!(fx.ids_of(&r), vec!["2".to_string()]);
+}
+
 /// typesense#3129: a synonym's words far apart (outside the proximity window) do not count as the whole synonym,
 /// so the exact match ranks first; adjacent, the synonym scores as the direct match.
 #[test]

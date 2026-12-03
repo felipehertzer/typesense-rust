@@ -185,6 +185,7 @@ impl Collection {
         let unfit = |e: ApiError| (e.clone(), format!("Alter failed validation: {}", e.message));
         let data_err = |e: ApiError| (e.clone(), format!("Alter failed during alter data: {}", e.message));
         let (mut plan, checks) = self.plan_alter(payload, &state, ctx).map_err(unfit)?;
+        Self::check_altered_schema(&state, &plan).map_err(unfit)?;
         let added: Vec<Field> = plan.additions.iter().chain(&plan.reindex).cloned().collect();
         // An alter built on the side: the documents checked and the new indexes built in one pass, unless a document
         // brings a field of its own (it changes the schema the documents after it are checked against, and what is
@@ -210,6 +211,8 @@ impl Collection {
             Some(built) => Some(built),
             None => {
                 self.check_documents(&mut plan, checks, &state, peers).map_err(unfit)?;
+                // With the fields the documents brought.
+                Self::check_altered_schema(&state, &plan).map_err(unfit)?;
                 None
             }
         };
@@ -845,6 +848,23 @@ impl Collection {
             }
         }
         self.finish_alter(alter_fields, del_fields, released)
+    }
+
+    /// The schema the alter leaves (`put_altered`, then the drops not added back, as `finish_alter` leaves it),
+    /// checked as its meta write checks it. v31 checks it only there, after the schema and the indexes changed, so a
+    /// refused alter stayed applied, unsaved, and every later alter was refused with it (typesense#3140).
+    fn check_altered_schema(state: &SchemaState, plan: &AlterPlan) -> ApiResult<()> {
+        let added: Vec<Field> = plan.additions.iter().chain(&plan.reindex).cloned().collect();
+        let mut fields = state.schema.fields.clone();
+        put_altered(&mut fields, &added, &plan.deletions);
+        let mut default_sorting_field = state.schema.default_sorting_field.as_str();
+        for d in plan.deletions.iter().filter(|d| !added.iter().any(|a| a.name == d.name)) {
+            remove_named(&mut fields, &d.name);
+            if d.name == default_sorting_field {
+                default_sorting_field = "";
+            }
+        }
+        parse::fields_to_json_fields(&fields, default_sorting_field).map(|_| ())
     }
 
     /// The schema after an alter built on the side (`alters_on_the_side`).
