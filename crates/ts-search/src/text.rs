@@ -142,6 +142,7 @@ pub fn parse_search_query(query: &str, o: &QueryOptions) -> ParsedQuery {
         query
     };
     let mut unstemmed: Option<Vec<String>> = None;
+    let mut phrase_stemmer = None;
     let mut tokens = if already_segmented {
         split_spaces(query)
     } else {
@@ -150,13 +151,23 @@ pub fn parse_search_query(query: &str, o: &QueryOptions) -> ParsedQuery {
         if query.split_ascii_whitespace().any(|w| w.starts_with('-')) {
             custom_symbols.push(b'-');
         }
-        if as_written {
-            tok_as_written(query, locale, &custom_symbols, separators)
-        } else {
-            if stemmer.is_some() {
-                unstemmed = Some(tok(query, locale, &custom_symbols, separators));
+        match stemmer {
+            _ if as_written => tok_as_written(query, locale, &custom_symbols, separators),
+            // Deviation (typesense#2672): v31's tokenizer leaves a phrase's words unstemmed, so a phrase never
+            // matches a stemmed field. They are stemmed in `process_tokens` once their quotes are off. ICU
+            // locales already stem every word.
+            Some(stemmer) if ts_text::uses_default_path(locale) => {
+                let typed = tok(query, locale, &custom_symbols, separators);
+                let stemmed = stem_outside_phrases(&typed, stemmer);
+                unstemmed = Some(typed);
+                phrase_stemmer = Some(stemmer);
+                stemmed
             }
-            tok_stemmed(query, locale, &custom_symbols, separators, stemmer)
+            Some(_) => {
+                unstemmed = Some(tok(query, locale, &custom_symbols, separators));
+                tok_stemmed(query, locale, &custom_symbols, separators, stemmer)
+            }
+            None => tok(query, locale, &custom_symbols, separators),
         }
     };
     if let Some(stopwords) = stopwords {
@@ -166,11 +177,31 @@ pub fn parse_search_query(query: &str, o: &QueryOptions) -> ParsedQuery {
             u.retain(|t| !stopwords.contains(t));
         }
     }
-    process_tokens(tokens, &mut out, o);
+    process_tokens(tokens, &mut out, o, phrase_stemmer);
     if let Some(u) = unstemmed {
         let mut plain = ParsedQuery::default();
-        process_tokens(u, &mut plain, o);
+        process_tokens(u, &mut plain, o, None);
         out.unstemmed = plain.include;
+    }
+    out
+}
+
+/// The default tokenizer's stemmed tokens from its unstemmed ones, except that a token carrying a quote is left as
+/// typed too (the tokenizer stems the one closing a phrase with its quote attached). A last token stemmed to
+/// nothing is dropped, as the tokenizer drops it.
+fn stem_outside_phrases(typed: &[String], stemmer: &dyn ts_text::Stemmer) -> Vec<String> {
+    let mut in_phrase = false;
+    let mut out: Vec<String> = typed
+        .iter()
+        .map(|t| {
+            let quotes = t.bytes().filter(|&b| b == b'"').count();
+            let token = if in_phrase || quotes > 0 { t.clone() } else { stemmer.stem(t) };
+            in_phrase ^= quotes % 2 == 1;
+            token
+        })
+        .collect();
+    if out.last().is_some_and(String::is_empty) {
+        out.pop();
     }
     out
 }
@@ -180,8 +211,13 @@ fn split_spaces(s: &str) -> Vec<String> {
     s.split(' ').filter(|p| !p.is_empty()).map(str::to_string).collect()
 }
 
-/// v31 `Collection::process_tokens`.
-fn process_tokens(tokens: Vec<String>, out: &mut ParsedQuery, o: &QueryOptions) {
+/// v31 `Collection::process_tokens`; with `phrase_stemmer`, a phrase's words are stemmed (see `parse_search_query`).
+fn process_tokens(
+    tokens: Vec<String>,
+    out: &mut ParsedQuery,
+    o: &QueryOptions,
+    phrase_stemmer: Option<&dyn ts_text::Stemmer>,
+) {
     let QueryOptions { locale, symbols, separators, already_segmented, as_written, .. } = *o;
     let has_minus = symbols.contains(&b'-');
     let mut exclude_prior = false;
@@ -228,6 +264,9 @@ fn process_tokens(tokens: Vec<String>, out: &mut ParsedQuery, o: &QueryOptions) 
             tok(&token, locale, symbols, separators)
         };
         for mut sub in subs {
+            if phrase_prior && let Some(stemmer) = phrase_stemmer {
+                sub = stemmer.stem(&sub);
+            }
             truncate_bytes(&mut sub, 100);
             if exclude_prior {
                 if phrase_prior {

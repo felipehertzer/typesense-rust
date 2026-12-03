@@ -420,6 +420,44 @@ fn a_split_query_word_leaves_out_its_stopwords() {
     assert!(plain.get("2").is_some_and(|t| t.iter().any(|w| w == "en")), "{plain:?}");
 }
 
+/// typesense#2672 (still open): a quoted phrase's words are stemmed as the field stems, so a phrase finds, excludes
+/// and highlights its words in a `stem: true` field; a field that doesn't stem matches the words as typed.
+#[test]
+fn a_quoted_phrase_matches_a_stemmed_field() {
+    let fx = Fx::new("2672");
+    fx.create(json!({"name": "s", "fields": [
+        {"name": "title", "type": "string", "stem": true},
+        {"name": "plain", "type": "string"}]}));
+    let docs: Vec<Value> = [
+        ("1", "The Reserve Bank raised rates"),
+        ("2", "reserve banks cut rates"),
+        ("3", "the bank kept its reserve"),
+        ("4", "rates held"),
+    ]
+    .iter()
+    .map(|(id, t)| json!({"id": id, "title": t, "plain": t}))
+    .collect();
+    fx.write("s", "create", &docs, "");
+    let found = |q: &str, field: &str| -> Vec<String> {
+        let r = fx.search("s", &[("q", q), ("query_by", field)]).unwrap_or_else(|e| panic!("{q}: {e}"));
+        fx.ids_of(&r)
+    };
+    assert_eq!(found("\"reserve bank\"", "title"), ["1", "2"]);
+    assert_eq!(found("\"reserve banks\"", "title"), ["1", "2"]);
+    assert_eq!(found("\"banks\"", "title"), ["1", "2", "3"]);
+    assert_eq!(found("rates \"reserve bank\"", "title"), ["1", "2"]);
+    assert_eq!(found("rates -\"reserve bank\"", "title"), ["4"]);
+    assert_eq!(found("\"reserve bank\"", "plain"), ["1"]);
+    assert_eq!(found("\"reserve banks\"", "plain"), ["2"]);
+    assert_eq!(found("rates -\"reserve bank\"", "plain"), ["2", "4"]);
+    let r =
+        fx.search("s", &[("q", "\"reserve bank\""), ("query_by", "title"), ("filter_by", "id:=1")]).expect("highlight");
+    assert_eq!(
+        r["hits"][0]["highlight"]["title"]["snippet"],
+        "The <mark>Reserve</mark> <mark>Bank</mark> raised rates"
+    );
+}
+
 /// typesense#3118: a stemming dictionary's word with accents stems the token the tokenizer makes of it (lowercased,
 /// transliterated), on the default locale, so both spellings reach the root; ambiguous normalized words keep neither.
 #[test]

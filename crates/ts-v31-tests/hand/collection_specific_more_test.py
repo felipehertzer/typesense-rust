@@ -20,6 +20,12 @@ def _block(tests, why):
     for t in tests:
         EDITS.append((t, f"#[test]\nfn {t}() {{", f"#[test]\n#[ignore = \"blocked: {why}\"]\nfn {t}() {{"))
 
+# typesense#2672: a phrase on a stemmed field is stemmed as the field stems (v31 finds nothing).
+EDITS += [("StemmingPhraseSearch", """    assert_eq!(0 as usize, results["hits"].size());""",
+           """    // Deviation (typesense#2672): a phrase's words are stemmed as the field stems, so it matches all three; v31
+    // found none, not even the title that reads "Achievements of".
+    assert_eq!(3 as usize, results["hits"].size());""")]
+
 EDITS += [("SearchCutoffTest", 'assert!(coll_op.get()["search_cutoff"]);', 'assert_eq!(coll_op.get()["search_cutoff"], true);')]
 
 def _port(name, body):
