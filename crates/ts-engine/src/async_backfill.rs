@@ -94,6 +94,9 @@ pub fn stage(
     // Per referencing document, the helper elements a target document matched.
     let mut matched: BTreeMap<u32, Vec<bool>> = BTreeMap::new();
     let rstate = referencing.state();
+    let object_array = crate::references::object_array_member(field, &rstate);
+    // What a staged helper was computed from: the field, or for an object array its objects.
+    let expected_field = object_array.map_or(field.name.as_str(), |(parent, _)| parent);
     let target_name = target.name();
     for (seq_id, doc) in target.scan_documents_with_seq() {
         let Some(v) = doc.get(referenced_field) else { continue };
@@ -140,7 +143,28 @@ pub fn stage(
             }
             let id = display(existing.get("id").unwrap_or(&Value::Null));
             let field_value = existing.get(&field.name).cloned().unwrap_or(Value::Null);
-            let new_helper = if !field.is_array() {
+            let new_helper = if let Some((parent, member)) = object_array {
+                // Not in v31, which fails here: the pairs whose object holds the value point at the document.
+                let Some(Value::Array(helpers)) = existing.get(&helper) else {
+                    return Err(fail(&format!("Expected document `id: {id}` to have `{helper}` array field.")));
+                };
+                let mut h = helpers.clone();
+                let mask = matched.entry(child).or_insert_with(|| vec![false; helpers.len()]);
+                let mut changed = false;
+                for (j, i, value) in crate::references::object_pair_values(&existing, helpers, parent, member) {
+                    if values.contains(&value) {
+                        h[j] = json!([i, seq_id]);
+                        if let Some(m) = mask.get_mut(j) {
+                            *m = true;
+                        }
+                        changed = true;
+                    }
+                }
+                if !changed {
+                    continue;
+                }
+                Value::Array(h)
+            } else if !field.is_array() {
                 matched.insert(child, vec![true]);
                 json!(seq_id)
             } else {
@@ -186,7 +210,12 @@ pub fn stage(
             u.old_helpers
                 .entry(helper.clone())
                 .or_insert_with(|| existing.get(&helper).cloned().unwrap_or(Value::Null));
-            u.expected.insert(helper.clone(), (field.name.clone(), field_value));
+            let expected = if object_array.is_some() {
+                existing.get(expected_field).cloned().unwrap_or(Value::Null)
+            } else {
+                field_value
+            };
+            u.expected.insert(helper.clone(), (expected_field.to_string(), expected));
             u.new_helpers.insert(helper.clone(), new_helper);
         }
     }
@@ -200,11 +229,11 @@ pub fn stage(
             Value::Array(a) => Value::Array(
                 a.iter()
                     .enumerate()
-                    .map(
-                        |(j, x)| {
-                            if mask.is_some_and(|m| m.get(j) == Some(&true)) { x.clone() } else { json!(SENTINEL) }
-                        },
-                    )
+                    .map(|(j, x)| match x.as_array() {
+                        _ if mask.is_some_and(|m| m.get(j) == Some(&true)) => x.clone(),
+                        Some(pair) if object_array.is_some() && pair.len() == 2 => json!([pair[0], SENTINEL]),
+                        _ => json!(SENTINEL),
+                    })
                     .collect(),
             ),
             Value::Null => continue,
@@ -216,7 +245,10 @@ pub fn stage(
         }
         let u = updates.entry(child).or_default();
         u.old_helpers.entry(helper.clone()).or_insert_with(|| current.clone());
-        u.expected.insert(helper.clone(), (field.name.clone(), doc.get(&field.name).cloned().unwrap_or(Value::Null)));
+        u.expected.insert(
+            helper.clone(),
+            (expected_field.to_string(), doc.get(expected_field).cloned().unwrap_or(Value::Null)),
+        );
         u.new_helpers.insert(helper.clone(), reset);
     }
     if !updates.is_empty() {

@@ -183,7 +183,9 @@ a body that does not parse. The differences fall into five groups.
 
 - *Imports and deletes.* Multi-byte characters are no longer lost at the chunk boundaries of an import body. A
   delete by filter no longer fails and leaves a `null` document behind.
-- *Async references.* A GET no longer hangs once an async reference's target is deleted.
+- *Async references.* A GET no longer hangs once an async reference's target is deleted. A document referenced from
+  inside an `object[]` (`author.id` of `author: object[]`) before it exists can be created, and points the
+  referencing objects at it; deleting it again leaves those objects pointing at nothing.
 - *Restarts.* Migrated synonyms survive a second restart. Rate-limit rules survive a restart with their limits.
 - *Rate-limit endpoints.* `PUT /limits/:id` works, and `POST /limits` with an empty list is a 400 instead of a crash.
 - *Sorting and filters.* `_text_match:asc` sorts ascending, and `!$Coll(...)` negates a join.
