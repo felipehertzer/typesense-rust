@@ -183,6 +183,29 @@ fn json_to_u32(v: &Value) -> Option<u32> {
 }
 
 /// `nlohmann::json::parse`.
+/// Whether a presented key (or a scoped key's signature) equals the expected one, compared in a time that does not
+/// depend on where they differ: a caller timing the answers learns nothing about the key byte by byte. v31 compares
+/// with `==`, which stops at the first different byte.
+pub(crate) fn keys_match(presented: &[u8], expected: &[u8]) -> bool {
+    use subtle::ConstantTimeEq;
+    presented.len() == expected.len() && bool::from(presented.ct_eq(expected))
+}
+
 pub(crate) fn parse_json(bytes: &[u8]) -> Result<Value, String> {
     ts_json::nl::parse(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keys_match;
+
+    #[test]
+    fn keys_match_only_the_same_bytes() {
+        assert!(keys_match(b"abcd1234", b"abcd1234"));
+        assert!(!keys_match(b"abcd1234", b"abcd1235"), "the last byte differs");
+        assert!(!keys_match(b"xbcd1234", b"abcd1234"), "the first byte differs");
+        assert!(!keys_match(b"abcd123", b"abcd1234"), "a prefix is not the key");
+        assert!(!keys_match(b"", b"abcd1234"));
+        assert!(keys_match(b"", b""), "callers refuse an empty key before comparing");
+    }
 }

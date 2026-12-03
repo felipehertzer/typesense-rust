@@ -1,6 +1,7 @@
 //! Authorizing one HTTP request: v31 `handle_authentication` and `get_collections_for_auth`
 //! (src/core_api.cpp:93, :184) with `CollectionManager::auth_key_matches` (src/collection_manager.cpp:855).
 
+use crate::key::keys_match;
 use crate::key::{PREFIX_LEN, parse_json};
 use crate::manager::{AuthManager, CollectionKey, Presets};
 use crate::route::route_action;
@@ -42,7 +43,8 @@ impl AuthManager {
         }
         if req.method == "GET" && req.route == ["health_with_rusage"] {
             out.authenticated = !req.api_key.is_empty()
-                && (req.api_key == self.bootstrap_auth_key() || req.api_key == self.health_rusage_api_key());
+                && (keys_match(req.api_key.as_bytes(), self.bootstrap_auth_key().as_bytes())
+                    || keys_match(req.api_key.as_bytes(), self.health_rusage_api_key().as_bytes()));
             if out.authenticated {
                 let b = req.api_key.as_bytes();
                 out.api_key_prefix = String::from_utf8_lossy(b.get(..PREFIX_LEN).unwrap_or(b)).into_owned();
@@ -71,7 +73,7 @@ impl AuthManager {
         let single_upsert = req.method == "POST"
             && req.route == ["collections", ":collection", "documents"]
             && req.params.get("action").is_some_and(|a| a == "upsert");
-        let embedded = if req.api_key == self.bootstrap_auth_key() {
+        let embedded = if keys_match(req.api_key.as_bytes(), self.bootstrap_auth_key().as_bytes()) {
             Some(vec![Map::new(); collections.len()])
         } else {
             single_upsert

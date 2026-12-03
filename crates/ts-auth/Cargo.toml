@@ -12,6 +12,7 @@ libc = "0.2.191"
 regex.workspace = true
 serde_json.workspace = true
 sha2 = "0.11.1"
+subtle = "2.6.1"
 ts-json = { path = "../ts-json" }
 ts-query = { path = "../ts-query" }
 ts-schema = { path = "../ts-schema" }

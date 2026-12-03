@@ -25,6 +25,28 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
+/// 413 for a body over `max-request-body-size`, naming the limit (Elasticsearch answers 413 for its
+/// `http.max_content_length`).
+fn body_too_large(limit: usize) -> Response<Body> {
+    http::respond(
+        413,
+        http::JSON,
+        format!(r#"{{ "message": "Request body is larger than the limit of {limit} bytes (max-request-body-size)."}}"#),
+    )
+}
+
+/// Whether reading a body stopped at its length limit (`to_bytes`' `LengthLimitError`), not on a broken connection.
+fn is_length_limit(e: &axum::Error) -> bool {
+    let mut source: Option<&(dyn std::error::Error + 'static)> = Some(e);
+    while let Some(err) = source {
+        if err.is::<http_body_util::LengthLimitError>() {
+            return true;
+        }
+        source = err.source();
+    }
+    false
+}
+
 /// v31 `is_write_request` (http_server.cpp:672): the requests that go through the write path (an analytics
 /// event is not one).
 pub fn is_write_request(method: &str, root: &str, handler: routes::H) -> bool {
@@ -238,11 +260,25 @@ pub async fn route_request(st: Arc<state::AppState>, req: Request) -> Response<B
     } else {
         Vec::new()
     };
-    // An import's body streams (`import`); every other request's is read whole.
+    // An import's body streams (`import`); every other request's is read whole, up to `max-request-body-size`. A
+    // larger one is a 413: refused from its Content-Length before anything is read, or as soon as a chunked body
+    // passes the limit. A body that breaks off is a 400, never handled as an empty one.
     let (import_body, mut body) = if route.handler == routes::H::ImportDocuments {
         (Some(req.into_body()), Vec::new())
     } else {
-        (None, axum::body::to_bytes(req.into_body(), usize::MAX).await.map_or_default(|b| b.to_vec()))
+        let declared = req
+            .headers()
+            .get(axum::http::header::CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<u64>().ok());
+        if declared.is_some_and(|n| n > st.max_body as u64) {
+            return body_too_large(st.max_body);
+        }
+        match axum::body::to_bytes(req.into_body(), st.max_body).await {
+            Ok(b) => (None, b.to_vec()),
+            Err(e) if is_length_limit(&e) => return body_too_large(st.max_body),
+            Err(_) => return http::respond(400, http::JSON, r#"{ "message": "Bad request."}"#),
+        }
     };
     // v31 `enable-search-logging` (http_server.cpp:539): a search's endpoint with its parameters (the API key
     // left out) and, for a multi_search, its body; before authentication, as v31.

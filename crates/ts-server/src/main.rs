@@ -227,6 +227,7 @@ fn run(cfg: config::Config) -> anyhow::Result<()> {
         },
         clustered,
         cluster: std::sync::OnceLock::new(),
+        max_body: usize_of("max-request-body-size")?,
         config: cfg,
         data_dir,
         state_dir: db_dir,

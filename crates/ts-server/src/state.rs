@@ -42,6 +42,8 @@ pub struct AppState {
     pub access_log: Option<crate::stats::AccessLog>,
     /// v31 `HouseKeeper`'s in-flight searches.
     pub inflight: crate::inflight::InFlight,
+    /// `max-request-body-size`: a larger body (an import aside) is refused with 413 before it is read.
+    pub max_body: usize,
     /// Started with `--nodes`: writes go through the raft log (the node set once the collections are loaded).
     pub clustered: bool,
     pub cluster: std::sync::OnceLock<std::sync::Arc<ts_cluster::Cluster>>,
@@ -82,6 +84,7 @@ impl AppState {
             inflight: Default::default(),
             clustered: false,
             cluster: std::sync::OnceLock::new(),
+            max_body: usize::try_from(config.int("max-request-body-size")).unwrap_or(usize::MAX),
             config,
         }
     }

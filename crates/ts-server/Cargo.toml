@@ -17,6 +17,7 @@ flate2.workspace = true
 anyhow.workspace = true
 axum = { version = "0.8.9", features = ["http2"] }
 bytes = "1.12.2"
+http-body-util = "0.1.5"
 libc = "0.2.191"
 regex.workspace = true
 roaring.workspace = true

@@ -163,6 +163,9 @@ const SPECS: &[Spec] = &[
     spec!("db-max-write-buffer-number", None, ["TYPESENSE_DB_MAX_WRITE_BUFFER_NUMBER"], Int, "2", Use::Used),
     spec!("db-max-log-file-size", None, ["TYPESENSE_DB_MAX_LOG_FILE_SIZE"], Int, "4194304", Use::Used),
     spec!("db-keep-log-file-num", None, ["TYPESENSE_DB_KEEP_LOG_FILE_NUM"], Int, "5", Use::Used),
+    // typesense-rust's own: the largest request body read into memory (an import streams and has no limit). v31
+    // reads a body of any size before it checks the key; this is Elasticsearch's `http.max_content_length`.
+    spec!("max-request-body-size", None, ["TYPESENSE_MAX_REQUEST_BODY_SIZE"], Int, "104857600", Use::Used),
 ];
 
 fn spec(name: &str) -> Option<&'static Spec> {

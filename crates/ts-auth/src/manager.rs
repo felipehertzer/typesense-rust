@@ -1,6 +1,6 @@
 //! v31 `AuthManager` (src/auth_manager.cpp): the key store and the per-key authorization checks.
 
-use crate::key::{ApiKey, PREFIX_LEN, is_non_negative_int64, parse_json};
+use crate::key::{ApiKey, PREFIX_LEN, is_non_negative_int64, keys_match, parse_json};
 use crate::scoped::{hmac_sha256_base64, split_scoped_key};
 use crate::{
     AUTH_JOIN_POLICY_PARAM, AUTH_RESOLVED_COLLECTION_PARAM, DOCUMENTS_EXPORT_ACTION, DOCUMENTS_GET_ACTION,
@@ -291,7 +291,7 @@ impl AuthManager {
             if ck.api_key.is_empty() {
                 return None;
             }
-            if ck.api_key == self.bootstrap_auth_key {
+            if keys_match(ck.api_key.as_bytes(), self.bootstrap_auth_key.as_bytes()) {
                 return Some(out);
             }
             let mut embedded = Map::new();
@@ -384,8 +384,9 @@ fn authenticate_scoped(
     }
     let payload = split_scoped_key(&ck.api_key)?;
     // Several keys can share the 4-byte prefix; the signature picks the parent.
-    let parent = prefix_range(&inner.keys, &payload.prefix)
-        .find(|e| hmac_sha256_base64(e.key.value.as_bytes(), &payload.params).as_bytes() == payload.digest)?;
+    let parent = prefix_range(&inner.keys, &payload.prefix).find(|e| {
+        keys_match(&payload.digest, hmac_sha256_base64(e.key.value.as_bytes(), &payload.params).as_bytes())
+    })?;
 
     let Ok(Value::Object(mut embedded)) = parse_json(&payload.params) else {
         return None;

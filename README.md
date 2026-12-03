@@ -216,5 +216,11 @@ a body that does not parse. The differences fall into five groups.
 
 - `write-priority-max-percentage` is accepted and checked but has no effect: searches read a copy of the index that
   writes never change, so writes never hold searches back and there is nothing to limit.
+- A request body is read into memory up to `max-request-body-size` (`TYPESENSE_MAX_REQUEST_BODY_SIZE`, default 100
+  MiB, as Elasticsearch's `http.max_content_length`). A larger one is a 413 before it is read, with or without a key;
+  v31 reads a body of any size before it checks the key. An import streams and has no limit. A body that breaks off
+  is a 400 instead of being handled as an empty one.
+- The bootstrap key, the health key and scoped-key signatures are compared in constant time. v31 compares them with
+  `==`, which stops at the first byte that differs.
 - On Linux the memory metrics come from jemalloc as in v31, but `resident` is the process's resident size: jemalloc's
   figure counts pages it reserved but never touched and leaves out the memory-mapped index files.
