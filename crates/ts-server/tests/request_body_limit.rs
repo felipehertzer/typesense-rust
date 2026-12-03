@@ -65,6 +65,8 @@ fn a_body_over_the_limit_is_refused_and_an_import_is_not_limited() {
     let manager = Arc::new(ts_engine::CollectionManager::open(store, Some(&dir)).expect("manager"));
     let mut st = ts_server::state::AppState::for_tests(manager, "k", &dir);
     assert_eq!(st.max_body, 104_857_600, "the default is 100 MiB");
+    // The slow-search log is on by default (30 s, as v31); it reads a multi_search body before routing.
+    assert!(st.slow_searches_ms.load(std::sync::atomic::Ordering::Relaxed) >= 0);
     st.max_body = LIMIT;
     let st = Arc::new(st);
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("runtime");
@@ -76,6 +78,18 @@ fn a_body_over_the_limit_is_refused_and_an_import_is_not_limited() {
     let created =
         request(addr, "POST", "/collections", true, br#"{"name":"c","fields":[{"name":"n","type":"int32"}]}"#);
     assert!(created.starts_with("HTTP/1.1 201"), "{created}");
+
+    // Only the head, declaring a body far over the limit: the 413 comes back without a byte of body sent, so
+    // nothing waits for the body or holds it. The slow-search log used to read a multi_search body whole first.
+    for path in ["/multi_search", "/collections/c/documents"] {
+        let mut s = connect(addr);
+        let head = format!(
+            "POST {path} HTTP/1.1\r\nHost: localhost\r\nContent-Length: 200000000\r\nConnection: close\r\n\r\n"
+        );
+        s.write_all(head.as_bytes()).expect("head");
+        let answer = read_answer(s);
+        assert!(answer.starts_with("HTTP/1.1 413"), "{path}: {answer}");
+    }
 
     // Under the limit: handled as usual.
     let doc = format!(r#"{{"n":1,"pad":"{}"}}"#, "x".repeat(1000));

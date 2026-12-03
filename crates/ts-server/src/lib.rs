@@ -35,6 +35,28 @@ fn body_too_large(limit: usize) -> Response<Body> {
     )
 }
 
+/// A request body read whole, up to `limit` (`max-request-body-size`). Every buffered read of a request body goes
+/// through here, so none holds more than the limit: a Content-Length over it is a 413 before anything is read, a
+/// chunked body is a 413 as soon as it passes it, and a body that breaks off is a 400, never an empty body.
+async fn read_body(
+    headers: &axum::http::HeaderMap,
+    body: Body,
+    limit: usize,
+) -> Result<bytes::Bytes, Box<Response<Body>>> {
+    let declared = headers
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u64>().ok());
+    if declared.is_some_and(|n| n > limit as u64) {
+        return Err(Box::new(body_too_large(limit)));
+    }
+    match axum::body::to_bytes(body, limit).await {
+        Ok(bytes) => Ok(bytes),
+        Err(e) if is_length_limit(&e) => Err(Box::new(body_too_large(limit))),
+        Err(_) => Err(Box::new(http::respond(400, http::JSON, r#"{ "message": "Bad request."}"#))),
+    }
+}
+
 /// Whether reading a body stopped at its length limit (`to_bytes`' `LengthLimitError`), not on a broken connection.
 fn is_length_limit(e: &axum::Error) -> bool {
     let mut source: Option<&(dyn std::error::Error + 'static)> = Some(e);
@@ -116,7 +138,10 @@ pub async fn logged(
     // v31 logs the body of a multi_search only.
     let (req, body) = if path == "/multi_search" {
         let (parts, body) = req.into_parts();
-        let bytes = axum::body::to_bytes(body, usize::MAX).await.unwrap_or_default();
+        let bytes = match read_body(&parts.headers, body, st.max_body).await {
+            Ok(bytes) => bytes,
+            Err(res) => return *res,
+        };
         (Request::from_parts(parts, Body::from(bytes.clone())), Some(bytes))
     } else {
         (req, None)
@@ -260,24 +285,14 @@ pub async fn route_request(st: Arc<state::AppState>, req: Request) -> Response<B
     } else {
         Vec::new()
     };
-    // An import's body streams (`import`); every other request's is read whole, up to `max-request-body-size`. A
-    // larger one is a 413: refused from its Content-Length before anything is read, or as soon as a chunked body
-    // passes the limit. A body that breaks off is a 400, never handled as an empty one.
+    // An import's body streams (`import`); every other request's is read whole, up to `max-request-body-size`.
     let (import_body, mut body) = if route.handler == routes::H::ImportDocuments {
         (Some(req.into_body()), Vec::new())
     } else {
-        let declared = req
-            .headers()
-            .get(axum::http::header::CONTENT_LENGTH)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.parse::<u64>().ok());
-        if declared.is_some_and(|n| n > st.max_body as u64) {
-            return body_too_large(st.max_body);
-        }
-        match axum::body::to_bytes(req.into_body(), st.max_body).await {
-            Ok(b) => (None, b.to_vec()),
-            Err(e) if is_length_limit(&e) => return body_too_large(st.max_body),
-            Err(_) => return http::respond(400, http::JSON, r#"{ "message": "Bad request."}"#),
+        let (parts, body) = req.into_parts();
+        match read_body(&parts.headers, body, st.max_body).await {
+            Ok(bytes) => (None, bytes.to_vec()),
+            Err(res) => return *res,
         }
     };
     // v31 `enable-search-logging` (http_server.cpp:539): a search's endpoint with its parameters (the API key
