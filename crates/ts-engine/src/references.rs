@@ -91,6 +91,39 @@ pub trait Peers: Sync {
     }
 }
 
+/// A reference field inside an `object[]` (`author.id` of `author: object[]`): the array's name and the member's.
+/// Its helper holds an `[object index, sequence id]` pair per object with the member (as
+/// `populate_reference_helper_fields` writes it), and the stored document keeps the objects as written.
+pub(crate) fn object_array_member<'f>(field: &'f Field, state: &SchemaState) -> Option<(&'f str, &'f str)> {
+    let (parent, member) = field.name.split_once('.')?;
+    state.search_field(parent).is_some_and(|p| p.type_ == types::OBJECT_ARRAY).then_some((parent, member))
+}
+
+/// The pairs of an object-array reference's helper with the member value each points from, read from the stored
+/// document's objects (`object_array_member`): `(pair index, object index, value)`; a pair whose object has no
+/// scalar value is left out.
+pub(crate) fn object_pair_values(
+    doc: &Map<String, Value>,
+    helper: &[Value],
+    parent: &str,
+    member: &str,
+) -> Vec<(usize, u64, String)> {
+    let objects = doc.get(parent).and_then(Value::as_array);
+    helper
+        .iter()
+        .enumerate()
+        .filter_map(|(j, pair)| {
+            let i = pair.as_array().filter(|p| p.len() == 2)?[0].as_u64()?;
+            let value = match objects?.get(usize::try_from(i).ok()?)?.get(member)? {
+                Value::String(s) => s.clone(),
+                Value::Number(n) if n.is_i64() || n.is_u64() => n.to_string(),
+                _ => return None,
+            };
+            Some((j, i, value))
+        })
+        .collect()
+}
+
 fn push_ref(doc: &mut Map<String, Value>, helper: &str) {
     match doc.get_mut(REFERENCE_HELPER_FIELDS) {
         Some(Value::Array(a)) => a.push(json!(helper)),
@@ -203,7 +236,16 @@ pub fn populate_reference_helper_fields(
         let Some(ref_coll) = peers.collection(ref_coll_name) else {
             if field.is_async_reference {
                 push_ref(doc, &helper);
-                if let Some(a) = doc[field_name].as_array() {
+                if let Some((parent, member)) = object_array_member(&field, state).filter(|_| flat.contains(field_name))
+                {
+                    // Not in v31 (bare sentinels): a pair per object with the member, as when the collection exists.
+                    let objects = doc.get(parent).and_then(Value::as_array).map_or(0, Vec::len);
+                    let pairs: Vec<Value> = (0..objects)
+                        .filter(|&i| doc[parent][i].get(member).is_some_and(|v| !v.is_null()))
+                        .map(|i| json!([i, SENTINEL]))
+                        .collect();
+                    doc.insert(helper.clone(), Value::Array(pairs));
+                } else if let Some(a) = doc[field_name].as_array() {
                     let n = a.len();
                     doc.insert(helper.clone(), json!(vec![SENTINEL; n]));
                 } else {

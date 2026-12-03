@@ -1879,13 +1879,37 @@ impl Collection {
         }
         let helper = format!("{}{}", field.name, ts_schema::field::REFERENCE_HELPER_FIELD_SUFFIX);
         let state = self.state();
+        let object_array = references::object_array_member(field, &state);
         let mut lines: Vec<String> = Vec::new();
         for seq_id in &ids {
             let Ok(existing) = self.document_from_store(&state, seq_id, true) else { continue };
             let id = existing.get("id").cloned().unwrap_or(Value::Null);
             let mut update = Map::new();
             update.insert("id".into(), id.clone());
-            update.insert(field.name.clone(), existing.get(&field.name).cloned().unwrap_or(Value::Null));
+            if let Some((parent, member)) = object_array {
+                // Not in v31, which fails here: the pairs whose object holds one of `values` point at the document.
+                let Some(Value::Array(helpers)) = existing.get(&helper) else {
+                    return Err(ApiError::bad_request(format!(
+                        "Expected document `id: {}` to have `{helper}` array field.",
+                        id.as_str().unwrap_or("")
+                    )));
+                };
+                let mut new_helpers = helpers.clone();
+                for (j, i, value) in references::object_pair_values(&existing, helpers, parent, member) {
+                    if values.contains(&value) {
+                        new_helpers[j] = json!([i, ref_seq_id]);
+                    }
+                }
+                if &new_helpers != helpers {
+                    update.insert(helper.clone(), Value::Array(new_helpers));
+                    lines.push(ts_json::to_string(&Value::Object(update)));
+                }
+                continue;
+            }
+            // A nested field is not a key of the stored document; its helper alone is updated.
+            if let Some(v) = existing.get(&field.name) {
+                update.insert(field.name.clone(), v.clone());
+            }
             if !field.is_array() {
                 update.insert(helper.clone(), json!(ref_seq_id));
                 lines.push(ts_json::to_string(&Value::Object(update)));
@@ -2317,7 +2341,37 @@ impl Collection {
         let mut gone: BTreeMap<u32, Map<String, Value>> = BTreeMap::new();
         {
             let state = self.state();
-            for (ref_seq_id, ref_doc) in removed {
+            // Not in v31 (it writes one bare sentinel into the pairs): an object array's pairs that point at a
+            // removed document keep their object and point at nothing.
+            let object_pairs = !field.cascade_delete && references::object_array_member(field, &state).is_some();
+            if object_pairs {
+                for (ref_seq_id, _) in removed {
+                    let Ok(ids) = self.filter_ids(&format!("{helper}:{ref_seq_id}"), peers, false) else { continue };
+                    for seq_id in &ids {
+                        let current = match updated.get(&seq_id) {
+                            Some(d) => d.clone(),
+                            None => match self.document_from_store(&state, seq_id, false) {
+                                Ok(d) => d,
+                                Err(_) => continue,
+                            },
+                        };
+                        let Some(Value::Array(pairs)) = current.get(&helper) else { continue };
+                        let points_here =
+                            |p: &Value| p.as_array().is_some_and(|p| p.len() == 2 && p[1] == json!(ref_seq_id));
+                        if !pairs.iter().any(points_here) {
+                            continue;
+                        }
+                        let new: Vec<Value> = pairs
+                            .iter()
+                            .map(|p| if points_here(p) { json!([p[0], references::SENTINEL]) } else { p.clone() })
+                            .collect();
+                        let mut u = current;
+                        u.insert(helper.clone(), Value::Array(new));
+                        updated.insert(seq_id, u);
+                    }
+                }
+            }
+            for (ref_seq_id, ref_doc) in if object_pairs { &[][..] } else { removed } {
                 let ref_value = match ref_doc.get(ref_field_name) {
                     None | Some(Value::Array(_)) => continue,
                     Some(v) => v,

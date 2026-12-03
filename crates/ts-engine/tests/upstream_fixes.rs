@@ -1659,3 +1659,139 @@ fn a_join_names_the_reference_field_it_goes_through() {
     let e = fx.search("books", &[("q", "*"), ("filter_by", "$people.title(name:=Ann)")]).expect_err("not a reference");
     assert!(e.starts_with("400"), "{e}");
 }
+
+/// Collections shaped as news_articles references its dimensions: `publication` and `author` arrays of objects
+/// whose `id` is an async reference (no cascade), `programme` one object; the referenced collections are
+/// `{prefix}publications`, `{prefix}authors` and `programmes`.
+fn articles_with_object_references(fx: &Fx, prefix: &str) {
+    let refs = |field: &str, target: &str, key: &str, array: bool| {
+        json!({"name": format!("{field}.id"), "type": if array { "int64[]" } else { "int64" }, "optional": true,
+               "reference": format!("{target}.{key}"), "async_reference": true, "cascade_delete": false})
+    };
+    fx.create(json!({"name": "articles", "enable_nested_fields": true, "fields": [
+        {"name": "title", "type": "string"},
+        {"name": "publication", "type": "object[]", "optional": true},
+        refs("publication", &format!("{prefix}publications"), "publication_id", true),
+        {"name": "author", "type": "object[]", "optional": true},
+        refs("author", &format!("{prefix}authors"), "author_id", true),
+        {"name": "programme", "type": "object", "optional": true},
+        refs("programme", "programmes", "programme_id", false)]}));
+}
+
+fn dimension(fx: &Fx, coll: &str, key: &str) {
+    fx.create(json!({"name": coll, "fields": [{"name": key, "type": "int64"}, {"name": "name", "type": "string"}]}));
+}
+
+/// An article's joined dimension names, by field.
+fn joined(fx: &Fx, id: &str) -> Value {
+    let r = found(
+        fx,
+        "articles",
+        &[
+            ("q", "*"),
+            ("filter_by", &format!("id:={id}")),
+            ("include_fields", "id,$publications(name),$authors(name),$programmes(name)"),
+        ],
+    );
+    r["hits"][0]["document"].clone()
+}
+
+/// A publication, author or programme created after an article that references it (a restore re-creates one, a
+/// rebuild may import the articles first) is stored, and the article's pair for that object points at it; the
+/// other objects' pairs stay. Removing it turns only its pairs into the sentinel, with their objects.
+#[test]
+fn object_array_references_bind_documents_created_after_the_article() {
+    let mut fx = Fx::new("object-array-async");
+    for (coll, key) in [("publications", "publication_id"), ("authors", "author_id"), ("programmes", "programme_id")] {
+        dimension(&fx, coll, key);
+    }
+    articles_with_object_references(&fx, "");
+    let write = |coll: &str, action: &str, doc: Value| {
+        let lines = fx.write(coll, action, std::slice::from_ref(&doc), "");
+        assert_eq!(lines[0]["success"], true, "{coll} {doc}: {lines:?}");
+    };
+    write("publications", "create", json!({"id": "1", "publication_id": 1, "name": "pub1"}));
+    write("authors", "create", json!({"id": "1", "author_id": 1, "name": "au1"}));
+    write(
+        "articles",
+        "create",
+        json!({"id": "a2", "title": "y", "publication": [{"id": 9}], "author": [{"id": 1}, {"id": 7}], "programme": {"id": 5}}),
+    );
+    let articles = fx.m().get("articles").expect("articles");
+    let helpers = |id: &str| {
+        let d = articles.get(id).expect("article");
+        (d["publication.id_sequence_id"].clone(), d["author.id_sequence_id"].clone(), d.get("programme.id").cloned())
+    };
+    let sentinel = u64::from(u32::MAX);
+    assert_eq!(helpers("a2").1, json!([[0, 0], [1, sentinel]]));
+
+    write("publications", "create", json!({"id": "9", "publication_id": 9, "name": "pub9"}));
+    write("authors", "upsert", json!({"id": "7", "author_id": 7, "name": "au7"}));
+    write("programmes", "create", json!({"id": "5", "programme_id": 5, "name": "prog5"}));
+    let (publication, author, programme) = helpers("a2");
+    assert_eq!(publication, json!([[0, 1]]));
+    assert_eq!(author, json!([[0, 0], [1, 1]]));
+    assert_eq!(programme, None, "the nested value stays inside its object");
+    let doc = joined(&fx, "a2");
+    assert_eq!(doc["publication"], json!([{"publications": {"name": "pub9"}}]), "{doc}");
+    assert_eq!(doc["author"], json!([{"authors": {"name": "au1"}}, {"authors": {"name": "au7"}}]), "{doc}");
+    assert_eq!(doc["programme"], json!({"programmes": {"name": "prog5"}}), "{doc}");
+    for (filter, n) in [("$publications(publication_id:=9)", 1), ("$authors(author_id:=7)", 1), ("programme.id:=5", 1)]
+    {
+        assert_eq!(found(&fx, "articles", &[("q", "*"), ("filter_by", filter)])["found"], n, "{filter}");
+    }
+
+    // Removed, the author's pair keeps its object and points at nothing; created again, it points at it again.
+    fx.m().get("authors").expect("authors").remove("7", fx.m()).expect("remove");
+    assert_eq!(helpers("a2").1, json!([[0, 0], [1, sentinel]]));
+    assert_eq!(joined(&fx, "a2")["author"], json!([{"authors": {"name": "au1"}}, {}]));
+    write("authors", "create", json!({"id": "7", "author_id": 7, "name": "au7"}));
+    assert_eq!(helpers("a2").1, json!([[0, 0], [1, 2]]));
+    assert_eq!(joined(&fx, "a2")["author"], json!([{"authors": {"name": "au1"}}, {"authors": {"name": "au7"}}]));
+    fx.m().get("publications").expect("publications").remove("9", fx.m()).expect("remove");
+    assert_eq!(helpers("a2").0, json!([[0, sentinel]]));
+    write("publications", "create", json!({"id": "9", "publication_id": 9, "name": "pub9"}));
+    assert_eq!(helpers("a2").0, json!([[0, 2]]));
+    drop(articles);
+    fx.restart_rebuilding();
+    let doc = joined(&fx, "a2");
+    assert_eq!(doc["publication"], json!([{"publications": {"name": "pub9"}}]), "after a restart: {doc}");
+    assert_eq!(
+        doc["author"],
+        json!([{"authors": {"name": "au1"}}, {"authors": {"name": "au7"}}]),
+        "after a restart: {doc}"
+    );
+}
+
+/// The backfill when the referenced collection appears behind an alias after the articles: each object's pair
+/// points at its document, and a pair whose value has none becomes the sentinel with its object.
+#[test]
+fn object_array_references_backfill_through_an_alias() {
+    let fx = Fx::new("object-array-backfill");
+    articles_with_object_references(&fx, "alias_");
+    dimension(&fx, "programmes", "programme_id");
+    let lines = fx.write(
+        "articles",
+        "create",
+        &[json!({"id": "a1", "title": "x", "author": [{"id": 3}, {"id": 4}, {"id": 8}], "publication": [{"id": 2}]})],
+        "",
+    );
+    assert_eq!(lines[0]["success"], true, "{lines:?}");
+    dimension(&fx, "authors_v2", "author_id");
+    dimension(&fx, "publications_v2", "publication_id");
+    fx.write(
+        "authors_v2",
+        "create",
+        &[json!({"author_id": 4, "name": "au4"}), json!({"author_id": 3, "name": "au3"})],
+        "",
+    );
+    fx.write("publications_v2", "create", &[json!({"publication_id": 2, "name": "pub2"})], "");
+    fx.m().upsert_symlink("alias_authors", "authors_v2").expect("alias");
+    fx.m().upsert_symlink("alias_publications", "publications_v2").expect("alias");
+    let d = fx.m().get("articles").expect("articles").get("a1").expect("a1");
+    let sentinel = u64::from(u32::MAX);
+    assert_eq!(d["author.id_sequence_id"], json!([[0, 1], [1, 0], [2, sentinel]]));
+    assert_eq!(d["publication.id_sequence_id"], json!([[0, 0]]));
+    let r = found(&fx, "articles", &[("q", "*"), ("filter_by", "$authors_v2(author_id:=3)")]);
+    assert_eq!(r["found"], 1, "{r}");
+}
