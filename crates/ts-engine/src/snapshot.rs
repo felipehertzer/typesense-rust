@@ -238,6 +238,83 @@ mod tests {
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 
+    /// A delete by filter (the documents' text postings taken out together, their vectors not read, their
+    /// pre-images written with zero vectors) leaves the index a rebuild of the store makes, before and after a crash.
+    #[test]
+    fn a_delete_by_filter_after_a_crash_matches_a_rebuild() {
+        use crate::{CollectionManager, ImportOptions, IndexOperation};
+        use serde_json::json;
+        use std::sync::Arc;
+        let dir = std::env::temp_dir().join(format!("ts-engine-delete-replay-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let open = || {
+            let store =
+                Arc::new(ts_store::Store::open(&dir.join("db"), &ts_store::StoreOptions::default()).expect("store"));
+            CollectionManager::open(store, Some(&dir)).expect("open")
+        };
+        let doc = |i: u32, title: &str| {
+            json!({"id": i.to_string(), "title": title, "secret": format!("hidden {} words words", i % 7), "n": i % 9,
+                "tags": [format!("t{}", i % 5), "all"], "meta": {"kind": format!("k{}", i % 3)},
+                "v": [f64::from(i % 4), 1.0, f64::from(i % 3)]})
+            .to_string()
+        };
+        let canonical = |m: &CollectionManager| {
+            let c = m.get("c").expect("collection");
+            let ix = c.index();
+            // Each term's count (its deleted entries taken off) is the number of its live entries.
+            for (name, tf) in &ix.text {
+                for (term, p) in tf.iter() {
+                    let mut live = 0;
+                    p.for_each(|_, _| live += 1);
+                    assert_eq!(p.len(), live, "{name} {term}");
+                }
+            }
+            (c.num_documents(), ix.canonical())
+        };
+        let import = |m: &CollectionManager, lines: Vec<String>, action: &str| {
+            let c = m.get("c").expect("collection");
+            let mut lines = lines;
+            c.add_many(&mut lines, "", &ImportOptions::new(IndexOperation::parse(action)), m);
+            for l in &lines {
+                assert!(l.contains("\"success\":true"), "{l}");
+            }
+        };
+        let live = {
+            let m = open();
+            m.create(json!({"name": "c", "enable_nested_fields": true, "fields": [
+                {"name": "title", "type": "string"},
+                {"name": "secret", "type": "string", "store": false},
+                {"name": "n", "type": "int32", "facet": true},
+                {"name": "tags", "type": "string[]", "facet": true},
+                {"name": "meta", "type": "object"},
+                {"name": "meta.kind", "type": "string", "facet": true},
+                {"name": "v", "type": "float[]", "num_dim": 3}]}))
+                .expect("create");
+            import(&m, (0..500).map(|i| doc(i, &format!("rates story {i} about rates and rates"))).collect(), "create");
+            m.snapshot_all();
+            // Some of the documents to delete changed since the snapshot (their pre-images already written).
+            import(&m, (0..500).step_by(10).map(|i| doc(i, &format!("revised {i} pears pears"))).collect(), "upsert");
+            let c = m.get("c").expect("collection");
+            let ids = c.filter_ids("n:<4", &m, true).expect("filter");
+            let mut st = crate::deletion::DeletionState::new(&ids);
+            while !crate::deletion::stateful_remove_docs(&c, &mut st, 37, &m).expect("delete") {}
+            assert_eq!(st.num_removed, ids.len() as usize);
+            assert_eq!(c.num_documents(), 500 - ids.len());
+            canonical(&m)
+            // A crash: no snapshot at the end.
+        };
+        let replayed = canonical(&open());
+        assert_eq!(replayed, live);
+        std::fs::remove_dir_all(dir.join("index")).expect("drop the snapshot");
+        let rebuilt = canonical(&open());
+        let (a, b) = (&replayed.1, &rebuilt.1);
+        let diff: Vec<&String> =
+            a.iter().filter(|l| !b.contains(l)).chain(b.iter().filter(|l| !a.contains(l))).take(10).collect();
+        assert!(diff.is_empty(), "replayed vs rebuilt differ: {diff:?}");
+        assert_eq!(replayed.0, rebuilt.0);
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
     /// A truncate (the index's next version an empty one, the store emptied without parsing a document) leaves what
     /// an empty collection holds: every stored document counted, their ids free again (vectors too), and a restart
     /// after a crash (the snapshot from before, the pre-images) matches a rebuild.

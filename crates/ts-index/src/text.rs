@@ -643,36 +643,87 @@ impl TextField {
     /// document is marked deleted, which drops every entry it has there: its whole value, since a value's terms are
     /// written together.
     pub fn remove_doc<S: AsRef<str>>(&mut self, id: u32, tokens: &[S]) {
-        for t in tokens {
-            if let Some(l) = self.open.get_mut(t.as_ref()) {
-                l.remove(id);
-                if l.is_empty() {
-                    self.open.remove(t.as_ref());
+        self.remove_docs(&[(id, tokens)]);
+    }
+
+    /// `remove_doc` of several documents (distinct ids) at once. A token repeats at each place its word is in a
+    /// value, and the documents of a delete share most of their words: each (term, document) is taken once, and each
+    /// term looked up once in the dictionary and once in a segment (one at a time, a delete by filter of a day's
+    /// articles spent most of its time looking up the same common words, over a minute for 93k).
+    pub fn remove_docs<S: AsRef<str>>(&mut self, docs: &[(u32, &[S])]) {
+        let mut pairs: Vec<(&str, u32)> =
+            docs.iter().flat_map(|(id, tokens)| tokens.iter().map(move |t| (t.as_ref(), *id))).collect();
+        pairs.sort_unstable();
+        pairs.dedup();
+        if !self.open.is_empty() {
+            for &(t, id) in &pairs {
+                if let Some(l) = self.open.get_mut(t) {
+                    l.remove(id);
+                    if l.is_empty() {
+                        self.open.remove(t);
+                    }
                 }
             }
         }
-        self.open_docs.remove(id);
-        if let Some(si) = self.segs.iter().position(|s| s.holds(id)) {
-            let s = &self.segs[si];
-            let mut terms: Vec<usize> = tokens
-                .iter()
-                .filter_map(|t| self.dict.id(t.as_ref()))
-                .filter_map(|tid| s.data.find(tid))
-                .filter(|&i| s.data.lists[i].contains(id))
-                .collect();
-            terms.sort_unstable();
-            terms.dedup();
-            self.mark_deleted(si, id, terms);
+        // The sealed segment each document has live entries in.
+        let mut seg_of: Vec<(u32, usize)> = Vec::with_capacity(docs.len());
+        for &(id, _) in docs {
+            self.open_docs.remove(id);
+            if let Some(si) = self.segs.iter().position(|s| s.holds(id)) {
+                seg_of.push((id, si));
+            }
+        }
+        if seg_of.is_empty() {
+            return;
+        }
+        seg_of.sort_unstable();
+        // (segment, list) of each entry found, for the deleted-entry counts.
+        let mut dead: Vec<(usize, usize)> = Vec::new();
+        let mut list_in: Vec<Option<Option<usize>>> = vec![None; self.segs.len()];
+        for run in pairs.chunk_by(|a, b| a.0 == b.0) {
+            let Some(tid) = self.dict.id(run[0].0) else { continue };
+            list_in.fill(None);
+            for &(_, id) in run {
+                let Ok(k) = seg_of.binary_search_by_key(&id, |e| e.0) else { continue };
+                let si = seg_of[k].1;
+                let data = &self.segs[si].data;
+                let Some(i) = *list_in[si].get_or_insert_with(|| data.find(tid)) else { continue };
+                if data.lists[i].contains(id) {
+                    dead.push((si, i));
+                }
+            }
+        }
+        dead.sort_unstable();
+        let mut touched: Vec<usize> = seg_of.iter().map(|e| e.1).collect();
+        touched.sort_unstable();
+        touched.dedup();
+        for &si in &touched {
+            let dels = Arc::make_mut(&mut self.segs[si].dels);
+            dels.ids.extend(seg_of.iter().filter(|e| e.1 == si).map(|e| e.0));
+        }
+        for run in dead.chunk_by(|a, b| a == b) {
+            let (si, i) = run[0];
+            Arc::make_mut(&mut self.segs[si].dels).add_dead_n(i, run.len() as u32);
+        }
+        // From the last, so a segment taken out leaves the others' places as they were.
+        for &si in touched.iter().rev() {
+            self.purge_if_due(si);
         }
     }
 
     fn mark_deleted(&mut self, si: usize, id: u32, terms: Vec<usize>) {
-        let s = &mut self.segs[si];
-        let dels = Arc::make_mut(&mut s.dels);
+        let dels = Arc::make_mut(&mut self.segs[si].dels);
         dels.ids.insert(id);
         for i in terms {
             dels.add_dead(i);
         }
+        self.purge_if_due(si);
+    }
+
+    /// Rewrites segment `si` without its deleted documents once enough of them are, when it is small enough to do
+    /// here.
+    fn purge_if_due(&mut self, si: usize) {
+        let s = &self.segs[si];
         if s.dels.ids.len() * PURGE_RATIO >= s.data.docs.len() && s.live_docs() <= INLINE_LIMIT && !s.data.busy.get() {
             let s = self.segs.remove(si);
             let before = s.data.ids.len();
@@ -1669,6 +1720,63 @@ mod tests {
             }
         }
         d
+    }
+
+    #[test]
+    fn documents_removed_together_leave_the_counts_of_the_documents_left() {
+        // Three sealed segments and the open one; a third of each sealed segment's documents goes in the first
+        // removal (each segment is rewritten without them), then all of the second segment's (it goes).
+        let mut tf = TextField::default();
+        let mut model = Model::default();
+        let put = |tf: &mut TextField, model: &mut Model, id: u32| {
+            let d = doc(id, 0);
+            tf.claim(id);
+            for (t, o) in &d {
+                tf.upsert((*t).to_string(), id, o);
+            }
+            model.put(id, &d);
+        };
+        for seg in 0..3u32 {
+            for id in seg * 100..seg * 100 + 100 {
+                put(&mut tf, &mut model, id);
+            }
+            tf.seal();
+        }
+        for id in 300..330 {
+            put(&mut tf, &mut model, id);
+        }
+        assert_eq!(tf.segs.len(), 3);
+        let remove = |tf: &mut TextField, model: &mut Model, ids: &[u32]| {
+            // Each word twice (a token comes once per place in a value), a word the document may not hold ("mu" is
+            // in each segment) and one in no dictionary.
+            let tokens: Vec<Vec<String>> = ids
+                .iter()
+                .map(|&id| {
+                    let mut t: Vec<String> =
+                        doc(id, 0).iter().flat_map(|(w, _)| [w.to_string(), w.to_string()]).collect();
+                    t.extend(["mu".to_string(), "nowhere".to_string()]);
+                    t
+                })
+                .collect();
+            let docs: Vec<(u32, &[String])> = ids.iter().zip(&tokens).map(|(id, t)| (*id, &t[..])).collect();
+            tf.remove_docs(&docs);
+            for &id in ids {
+                model.remove(id, &doc(id, 0));
+            }
+            assert_eq!(entries(tf), model.entries());
+            for (t, m) in &model.0 {
+                assert_eq!(tf.get(t).map(|p| p.len()), Some(m.len()), "{t}");
+            }
+            assert_eq!(tf.num_terms(), model.0.len());
+        };
+        let third: Vec<u32> = (0..330).filter(|i| i % 3 == 0).collect();
+        remove(&mut tf, &mut model, &third);
+        let second: Vec<u32> = (100..200).filter(|i| i % 3 != 0).chain([1, 302]).collect();
+        let before = tf.segs.len();
+        remove(&mut tf, &mut model, &second);
+        assert_eq!(tf.segs.len(), before - 1, "the emptied segment is gone");
+        tf.seal();
+        assert_eq!(entries(&tf), model.entries());
     }
 
     #[test]

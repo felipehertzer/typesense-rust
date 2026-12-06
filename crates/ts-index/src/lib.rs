@@ -247,6 +247,24 @@ pub struct Analyzed {
     pub(crate) leads: Vec<(String, u32)>,
 }
 
+/// Text postings to take out (`remove_analyzed_with`), by field: each document's distinct tokens.
+#[derive(Default)]
+pub struct TextRemovals(HashMap<String, Vec<(u32, Vec<String>)>>);
+
+impl TextRemovals {
+    fn add(&mut self, field: &str, seq_id: u32, mut tokens: Vec<String>) {
+        // A word's token comes once per place it is in the value: kept once, it holds far less for a batch.
+        tokens.sort_unstable();
+        tokens.dedup();
+        match self.0.get_mut(field) {
+            Some(docs) => docs.push((seq_id, tokens)),
+            None => {
+                self.0.insert(field.to_string(), vec![(seq_id, tokens)]);
+            }
+        }
+    }
+}
+
 /// The text postings of a write batch grouped by field and term, built before taking the index lock:
 /// `apply_text` then looks each term up once and writes its documents in id order. Each document appears
 /// once in a batch, and an update's old values are removed before (`remove_analyzed`), so the postings end as they
@@ -668,7 +686,23 @@ impl Index {
         doc: &Map<String, Value>,
         fields: &[Field],
         is_update: bool,
+        a: Analyzed,
+    ) {
+        let mut text = TextRemovals::default();
+        self.remove_analyzed_with(seq_id, doc, fields, is_update, a, &mut text);
+        self.remove_text(text);
+    }
+
+    /// `remove_analyzed` with the document's text postings left in `text`, for `remove_text` to take out with those
+    /// of the other documents of a delete.
+    pub fn remove_analyzed_with(
+        &mut self,
+        seq_id: u32,
+        doc: &Map<String, Value>,
+        fields: &[Field],
+        is_update: bool,
         mut a: Analyzed,
+        text: &mut TextRemovals,
     ) {
         for (name, v) in doc {
             let Some(f) = fields.iter().find(|f| &f.name == name) else { continue };
@@ -684,13 +718,14 @@ impl Index {
                 continue;
             }
             if f.is_string() {
-                if let Some(tf) = self.text.get_mut(name) {
-                    tf.remove_doc(seq_id, &a.tokens.remove(name).unwrap_or_default());
+                if self.text.contains_key(name) {
+                    text.add(name, seq_id, a.tokens.remove(name).unwrap_or_default());
                 }
                 if f.case_sensitive {
                     let case = analyze::case_field(name);
-                    if let Some(tf) = self.text.get_mut(&case) {
-                        tf.remove_doc(seq_id, &a.tokens.remove(&case).unwrap_or_default());
+                    if self.text.contains_key(&case) {
+                        let tokens = a.tokens.remove(&case).unwrap_or_default();
+                        text.add(&case, seq_id, tokens);
                     }
                 }
             } else if f.num_dim > 0 {
@@ -738,10 +773,11 @@ impl Index {
                 if let Some(nf) = self.num.get_mut(name) {
                     nf.remove_doc(seq_id, &nums);
                 }
-                if !facet_tokens.is_empty()
-                    && let Some(tf) = self.text.get_mut(&f.faceted_name())
-                {
-                    tf.remove_doc(seq_id, &facet_tokens);
+                if !facet_tokens.is_empty() {
+                    let faceted = f.faceted_name();
+                    if self.text.contains_key(&faceted) {
+                        text.add(&faceted, seq_id, facet_tokens);
+                    }
                 }
             }
             if let Some(ff) = self.facets.get_mut(name) {
@@ -765,6 +801,16 @@ impl Index {
             }
             self.seq_ids.remove(seq_id);
             self.points.remove(seq_id);
+        }
+    }
+
+    /// Takes the text postings `remove_analyzed_with` left in `text` out of their fields.
+    pub fn remove_text(&mut self, text: TextRemovals) {
+        for (field, docs) in text.0 {
+            if let Some(tf) = self.text.get_mut(&field) {
+                let docs: Vec<(u32, &[String])> = docs.iter().map(|(id, t)| (*id, &t[..])).collect();
+                tf.remove_docs(&docs);
+            }
         }
     }
 

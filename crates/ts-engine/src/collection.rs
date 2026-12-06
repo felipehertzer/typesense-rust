@@ -6,6 +6,10 @@ use crate::flatten;
 /// v31 `INTERNAL_REMOVE_BATCH_MAX` (core_api_utils.cpp:6): the most documents one removal batch takes.
 pub const INTERNAL_REMOVE_BATCH_MAX: usize = 1000;
 
+/// The documents whose text postings a removal takes out together (`Index::remove_text`): their distinct tokens are
+/// held until then.
+const REMOVE_TEXT_AT_ONCE: usize = 64;
+
 mod alter;
 use crate::merge;
 use crate::references::{self, Peers};
@@ -820,6 +824,42 @@ impl Collection {
         }
         let mut de = serde_json::Deserializer::from_slice(raw);
         let doc = serde::Deserializer::deserialize_map(&mut de, Kept(keys)).ok()?;
+        de.end().ok()?;
+        Some(doc)
+    }
+
+    /// The stored document `raw` as its removal from the index reads it: each vector of a top-level vector field
+    /// (`vectors`: name and dimensions) is zeros, unread (a vector is taken out of its index by the document alone;
+    /// its numbers were most of an article's JSON, and most of a delete's time parsing it). The zeros keep the
+    /// document valid for the schema, so the same document serves as its pre-image (`put_pre_image`): a restart
+    /// takes it out of a loaded index without reading the vector either.
+    fn parse_stored_for_removal(raw: &[u8], vectors: &[(&str, usize)]) -> Option<Map<String, Value>> {
+        if vectors.is_empty() {
+            return Self::parse_stored(raw);
+        }
+        struct Removal<'v, 'a>(&'v [(&'a str, usize)]);
+        impl<'de> serde::de::Visitor<'de> for Removal<'_, '_> {
+            type Value = Map<String, Value>;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a JSON object")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut m: A) -> Result<Self::Value, A::Error> {
+                let mut out = Map::new();
+                while let Some(key) = m.next_key::<String>()? {
+                    let v = match self.0.iter().find(|(name, _)| *name == key) {
+                        Some(&(_, dims)) => match m.next_value::<Option<serde::de::IgnoredAny>>()? {
+                            Some(_) => Value::Array(vec![Value::from(0); dims]),
+                            None => Value::Null,
+                        },
+                        None => m.next_value()?,
+                    };
+                    out.insert(key, v);
+                }
+                Ok(out)
+            }
+        }
+        let mut de = serde_json::Deserializer::from_slice(raw);
+        let doc = serde::Deserializer::deserialize_map(&mut de, Removal(vectors)).ok()?;
         de.end().ok()?;
         Some(doc)
     }
@@ -2269,31 +2309,57 @@ impl Collection {
         let state = self.state();
         let settings = state.index_settings();
         let unindexed = self.unindexed_among(seq_ids.iter().copied());
+        let vectors: Vec<(&str, usize)> =
+            state.search_fields.iter().filter(|f| f.num_dim > 0).map(|f| (f.name.as_str(), f.num_dim)).collect();
+        let kept = !Self::kept_unstored(&state).is_empty();
         let mut gone: Vec<(u32, String)> = Vec::with_capacity(seq_ids.len());
+        // Each removed document's pre-image, when the index snapshot needs one.
+        let mut pre_images: Vec<Option<Vec<u8>>> = Vec::with_capacity(seq_ids.len());
         let mut failed = None;
         self.update_index(|ix| {
             for part in seq_ids.chunks(AT_ONCE) {
                 let mut docs = Vec::with_capacity(part.len());
                 for &seq_id in part {
-                    match self.document_from_store(&state, seq_id, false) {
-                        Ok(mut doc) => {
-                            self.add_unstored(&state, seq_id, &mut doc);
-                            docs.push((seq_id, doc));
+                    let doc = match self.store.get(keys::seq_id_key(self.id, seq_id)) {
+                        Ok(Some(raw)) => Self::parse_stored_for_removal(&raw, &vectors),
+                        Ok(None) => continue,
+                        Err(_) => None,
+                    };
+                    let Some(mut doc) = doc else {
+                        failed = Some(seq_id);
+                        break;
+                    };
+                    let hidden =
+                        if kept { self.store.get(keys::unstored_key(self.id, seq_id)).ok().flatten() } else { None };
+                    // As `pre_image_into` makes it: the stored document with its kept `store: false` values.
+                    let (current, window) = self.snap.lock().expect("snapshot state").pre_images_needed(seq_id);
+                    let pre = (current || window).then(|| match &hidden {
+                        Some(h) => {
+                            let mut whole = doc.clone();
+                            Self::merge_unstored(&mut whole, h);
+                            serde_json::to_vec(&whole).unwrap_or_default()
                         }
-                        Err(e) if e.code == 404 => {}
-                        Err(_) => {
-                            failed = Some(seq_id);
-                            break;
-                        }
+                        None => serde_json::to_vec(&doc).unwrap_or_default(),
+                    });
+                    // As `document_from_store` and `add_unstored` make it for the index.
+                    if state.schema.enable_nested_fields {
+                        let _ = flatten::flatten_doc(&mut doc, &state.nested_fields, &[], true);
                     }
-                }
-                for (seq_id, doc) in &docs {
-                    if !unindexed.contains(*seq_id) {
-                        let a = ts_index::Index::analyze_remove(doc, &state.search_fields, &settings.as_ref());
-                        ix.remove_analyzed(*seq_id, doc, &state.search_fields, false, a);
+                    if let Some(h) = &hidden {
+                        Self::merge_unstored(&mut doc, h);
                     }
-                    gone.push((*seq_id, doc.get("id").and_then(Value::as_str).unwrap_or("").to_string()));
+                    docs.push((seq_id, doc, pre));
                 }
+                let mut text = ts_index::TextRemovals::default();
+                for (seq_id, doc, pre) in docs {
+                    if !unindexed.contains(seq_id) {
+                        let a = ts_index::Index::analyze_remove(&doc, &state.search_fields, &settings.as_ref());
+                        ix.remove_analyzed_with(seq_id, &doc, &state.search_fields, false, a, &mut text);
+                    }
+                    gone.push((seq_id, doc.get("id").and_then(Value::as_str).unwrap_or("").to_string()));
+                    pre_images.push(pre);
+                }
+                ix.remove_text(text);
                 if failed.is_some() {
                     break;
                 }
@@ -2303,7 +2369,7 @@ impl Collection {
         let indexed = gone.iter().filter(|(s, _)| !unindexed.contains(*s)).count() as u64;
         let _ =
             self.num_documents.try_update(Ordering::Relaxed, Ordering::Relaxed, |v| Some(v.saturating_sub(indexed)));
-        self.remove_stored(gone.iter().map(|(seq_id, id)| (*seq_id, id.as_str())));
+        self.remove_stored_with(gone.iter().zip(pre_images).map(|((seq_id, id), pre)| (*seq_id, id.as_str(), pre)));
         if !unindexed.is_empty() {
             self.take_unindexed(gone.iter().map(|(s, _)| *s));
         }
@@ -2505,19 +2571,26 @@ impl Collection {
             let settings = state.index_settings();
             self.update_index(|ix| {
                 let kept = !Self::kept_unstored(&state).is_empty();
-                for (seq_id, doc) in docs.iter().filter(|(s, _)| !unindexed.contains(*s)) {
-                    // With its kept `store: false` values (typesense#2434: they stayed in the index).
-                    let whole;
-                    let doc = if kept {
-                        let mut d = doc.clone();
-                        self.add_unstored(&state, *seq_id, &mut d);
-                        whole = d;
-                        &whole
-                    } else {
-                        doc
-                    };
-                    let a = ts_index::Index::analyze_remove(doc, &state.search_fields, &settings.as_ref());
-                    ix.remove_analyzed(*seq_id, doc, &state.search_fields, false, a);
+                let indexed: Vec<&(u32, Map<String, Value>)> =
+                    docs.iter().filter(|(s, _)| !unindexed.contains(*s)).collect();
+                // The text postings of a part's documents taken out together (`remove_text`).
+                for part in indexed.chunks(REMOVE_TEXT_AT_ONCE) {
+                    let mut text = ts_index::TextRemovals::default();
+                    for (seq_id, doc) in part.iter().copied() {
+                        // With its kept `store: false` values (typesense#2434: they stayed in the index).
+                        let whole;
+                        let doc = if kept {
+                            let mut d = doc.clone();
+                            self.add_unstored(&state, *seq_id, &mut d);
+                            whole = d;
+                            &whole
+                        } else {
+                            doc
+                        };
+                        let a = ts_index::Index::analyze_remove(doc, &state.search_fields, &settings.as_ref());
+                        ix.remove_analyzed_with(*seq_id, doc, &state.search_fields, false, a, &mut text);
+                    }
+                    ix.remove_text(text);
                 }
             });
         }
@@ -2534,12 +2607,30 @@ impl Collection {
     /// Deletes the stored documents `(seq_id, id)`, in one write, each with its pre-image when the index snapshot
     /// needs it (without it a restart would keep the document in the loaded index).
     fn remove_stored<'d>(&self, docs: impl Iterator<Item = (u32, &'d str)>) {
+        self.remove_stored_with(docs.map(|(seq_id, id)| (seq_id, id, None)));
+    }
+
+    /// `remove_stored` with each document's pre-image given when the caller made it (`removal_pre_image`), else
+    /// read from the store.
+    fn remove_stored_with<'d>(&self, docs: impl Iterator<Item = (u32, &'d str, Option<Vec<u8>>)>) {
         let mut batch = Batch::default();
         let mut pre_images = Vec::new();
         // No delete of a record a collection never writes (each would be a tombstone).
         let kept = !Self::kept_unstored(&self.state()).is_empty();
-        for (seq_id, id) in docs {
-            pre_images.push((seq_id, self.pre_image_into(&mut batch, seq_id).unwrap_or_default()));
+        for (seq_id, id, given) in docs {
+            let pre = match given {
+                Some(raw) => {
+                    let snap = self.snap.lock().expect("snapshot state");
+                    let (current, window) = snap.pre_images_needed(seq_id);
+                    if current || window {
+                        self.put_pre_image(&snap, &mut batch, seq_id, raw, current, window)
+                    } else {
+                        PreImaged::default()
+                    }
+                }
+                None => self.pre_image_into(&mut batch, seq_id).unwrap_or_default(),
+            };
+            pre_images.push((seq_id, pre));
             batch.delete(keys::doc_id_key(self.id, id));
             batch.delete(keys::seq_id_key(self.id, seq_id));
             if kept {
@@ -2575,16 +2666,30 @@ impl Collection {
                         None => raw,
                     },
                 };
-                if let Some(w) = snap.window.as_ref().filter(|_| window) {
-                    batch.put(keys::pre_image_key(self.id, w.epoch, seq_id), raw.clone());
-                }
-                if current {
-                    batch.put(keys::pre_image_key(self.id, snap.epoch, seq_id), raw);
-                }
-                Ok(PreImaged { current, window })
+                Ok(self.put_pre_image(&snap, batch, seq_id, raw, current, window))
             }
             None => Ok(PreImaged::default()),
         }
+    }
+
+    /// Adds `raw` to `batch` as the pre-image of `seq_id` for the current snapshot and the one being written, as
+    /// `pre_images_needed` asked.
+    fn put_pre_image(
+        &self,
+        snap: &SnapshotState,
+        batch: &mut Batch,
+        seq_id: u32,
+        raw: Vec<u8>,
+        current: bool,
+        window: bool,
+    ) -> PreImaged {
+        if let Some(w) = snap.window.as_ref().filter(|_| window) {
+            batch.put(keys::pre_image_key(self.id, w.epoch, seq_id), raw.clone());
+        }
+        if current {
+            batch.put(keys::pre_image_key(self.id, snap.epoch, seq_id), raw);
+        }
+        PreImaged { current, window }
     }
 
     fn note_written(&self, seq_id: u32, pre: PreImaged) {

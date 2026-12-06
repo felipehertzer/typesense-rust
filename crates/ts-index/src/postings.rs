@@ -325,6 +325,21 @@ impl Block {
         }
     }
 
+    /// Whether the block holds `id`, its offsets left unread.
+    fn has(&self, id: u32) -> bool {
+        let entries = self.entries();
+        let (from, mut cur, mut pos) = self.start_for(id);
+        for i in from..usize::from(self.count) {
+            let v = get_varint(entries, &mut pos) as u32;
+            cur = if i == 0 { v } else { cur + v };
+            if cur >= id {
+                return cur == id;
+            }
+            skip_offsets(entries, &mut pos);
+        }
+        false
+    }
+
     /// The offsets of `id` into `out`; false when the block does not hold it.
     fn offsets(&self, id: u32, out: &mut Vec<u32>) -> bool {
         let entries = self.entries();
@@ -526,11 +541,7 @@ impl PostingList {
 
     pub fn contains(&self, id: u32) -> bool {
         let bi = self.block_of(id);
-        if bi == self.num_blocks() {
-            return false;
-        }
-        let mut scratch = Vec::new();
-        self.block(bi).offsets(id, &mut scratch)
+        bi < self.num_blocks() && self.block(bi).has(id)
     }
 
     /// The offsets of `id`, written into `out` (cleared first); false when the list does not hold it.
@@ -1485,6 +1496,10 @@ mod tests {
         for (id, offs) in model {
             assert_eq!(list.offsets(*id).as_ref(), Some(offs));
             assert!(list.contains(*id));
+        }
+        // The ids next to each entry, and both ends of the range.
+        for id in model.keys().flat_map(|&id| [id.saturating_sub(1), id + 1]).chain([0, u32::MAX]) {
+            assert_eq!(list.contains(id), model.contains_key(&id), "contains {id}");
         }
     }
 
