@@ -35,15 +35,15 @@ ts-query = { path = "../ts-query" }
 ts-schema = { path = "../ts-schema" }
 ts-store = { path = "../ts-store" }
 ureq.workspace = true
-tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12", "logging"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs", "tls12", "logging"] }
 rustls-pki-types = { version = "1.16.0", features = ["std"] }
 
 # Linux: jemalloc for the whole process (Rust, RocksDB, ONNX Runtime), as v31 links it, with its background purge
 # threads and statistics (`metrics`: /metrics.json, the purge when memory runs out). Against glibc's malloc on a
 # 400k-document import and the load test's reads: 32% less CPU importing, 29% less reading, peak RSS +19%.
 [target.'cfg(target_os = "linux")'.dependencies]
-tikv-jemallocator = { version = "0.7.0", features = ["override_allocator_on_supported_platforms", "background_threads", "stats"] }
-tikv-jemalloc-sys = { version = "0.7.1", features = ["stats"] }
+tikv-jemallocator = { version = "0.8.0", features = ["override_allocator_on_supported_platforms", "background_threads", "stats"] }
+tikv-jemalloc-sys = { version = "0.8.0", features = ["stats"] }
 
 [lints]
 workspace = true

@@ -8,7 +8,7 @@
 # The build stage runs on the build machine's own architecture and cross-compiles to the target's, so an
 # amd64 image builds at native speed on an arm64 Mac (no emulated compiler).
 
-FROM --platform=$BUILDPLATFORM rust:1.99.1-trixie@sha256:8a4e90c7946b74626488b1446f712c0fe0ed1a596cbd3d871684bc9c5433ae07 AS build
+FROM --platform=$BUILDPLATFORM rust:1.100.1-trixie@sha256:81a87d0b3d296888fc77f27fa8cd09a17b211a77f029254cbd6e67d148ec4539 AS build
 ARG TARGETARCH
 ARG BUILDARCH
 # librocksdb-sys generates its bindings with libclang; another target needs its gcc, g++ and libc.
@@ -34,7 +34,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     # The DWARF line tables (~480 MB with RocksDB and ONNX Runtime) go; the symbols stay for perf.
     && $tool-strip --strip-debug /typesense-server
 
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 # Model downloads (models.typesense.org) go over HTTPS.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates libicu76 \
