@@ -247,15 +247,12 @@ pub struct Analyzed {
     pub(crate) leads: Vec<(String, u32)>,
 }
 
-/// Text postings to take out (`remove_analyzed_with`), by field: each document's distinct tokens.
+/// Text postings to take out (`remove_analyzed_with`), by field: each document's tokens.
 #[derive(Default)]
 pub struct TextRemovals(HashMap<String, Vec<(u32, Vec<String>)>>);
 
 impl TextRemovals {
-    fn add(&mut self, field: &str, seq_id: u32, mut tokens: Vec<String>) {
-        // A word's token comes once per place it is in the value: kept once, it holds far less for a batch.
-        tokens.sort_unstable();
-        tokens.dedup();
+    fn add(&mut self, field: &str, seq_id: u32, tokens: Vec<String>) {
         match self.0.get_mut(field) {
             Some(docs) => docs.push((seq_id, tokens)),
             None => {

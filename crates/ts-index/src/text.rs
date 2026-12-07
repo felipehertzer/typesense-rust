@@ -558,7 +558,7 @@ impl TextField {
             || self
                 .dict
                 .id(term)
-                .is_some_and(|id| self.segs.iter().any(|s| s.data.find(id).is_some_and(|i| s.part(i).live_len() > 0)))
+                .is_some_and(|id| self.segs.iter().any(|s| s.data.find(id).is_some_and(|i| s.part(i).has_live())))
     }
 
     /// The terms in order, from the first >= `from` (a term with no live document may come up: its `postings` is
@@ -647,25 +647,35 @@ impl TextField {
     }
 
     /// `remove_doc` of several documents (distinct ids) at once. A token repeats at each place its word is in a
-    /// value, and the documents of a delete share most of their words: each (term, document) is taken once, and each
-    /// term looked up once in the dictionary and once in a segment (one at a time, a delete by filter of a day's
-    /// articles spent most of its time looking up the same common words, over a minute for 93k).
+    /// value, and the documents of a delete share most of their words: each term is looked up once in the dictionary
+    /// and once per segment. `tokens` are the terms each document was indexed under (its stored value tokenized
+    /// again: a change of what gets indexed bumps the snapshot format, which rebuilds the index), so each counts one
+    /// deleted entry without its list being searched (checking each one's list was most of a day's delete on a big
+    /// index); `Part::has_live` keeps a too-high count from hiding a live document.
     pub fn remove_docs<S: AsRef<str>>(&mut self, docs: &[(u32, &[S])]) {
-        let mut pairs: Vec<(&str, u32)> =
-            docs.iter().flat_map(|(id, tokens)| tokens.iter().map(move |t| (t.as_ref(), *id))).collect();
-        pairs.sort_unstable();
-        pairs.dedup();
+        // Each term with the documents that name it (a document's tokens come together, so a repeat is the last one).
+        let mut by_term: rustc_hash::FxHashMap<&str, Vec<u32>> = rustc_hash::FxHashMap::default();
+        for (id, tokens) in docs {
+            for t in *tokens {
+                let ids = by_term.entry(t.as_ref()).or_default();
+                if ids.last() != Some(id) {
+                    ids.push(*id);
+                }
+            }
+        }
         if !self.open.is_empty() {
-            for &(t, id) in &pairs {
-                if let Some(l) = self.open.get_mut(t) {
-                    l.remove(id);
+            for (t, ids) in &by_term {
+                if let Some(l) = self.open.get_mut(*t) {
+                    for &id in ids {
+                        l.remove(id);
+                    }
                     if l.is_empty() {
-                        self.open.remove(t);
+                        self.open.remove(*t);
                     }
                 }
             }
         }
-        // The sealed segment each document has live entries in.
+        // The sealed segment each document has live entries in, by id.
         let mut seg_of: Vec<(u32, usize)> = Vec::with_capacity(docs.len());
         for &(id, _) in docs {
             self.open_docs.remove(id);
@@ -677,23 +687,23 @@ impl TextField {
             return;
         }
         seg_of.sort_unstable();
-        // (segment, list) of each entry found, for the deleted-entry counts.
-        let mut dead: Vec<(usize, usize)> = Vec::new();
-        let mut list_in: Vec<Option<Option<usize>>> = vec![None; self.segs.len()];
-        for run in pairs.chunk_by(|a, b| a.0 == b.0) {
-            let Some(tid) = self.dict.id(run[0].0) else { continue };
-            list_in.fill(None);
-            for &(_, id) in run {
-                let Ok(k) = seg_of.binary_search_by_key(&id, |e| e.0) else { continue };
-                let si = seg_of[k].1;
-                let data = &self.segs[si].data;
-                let Some(i) = *list_in[si].get_or_insert_with(|| data.find(tid)) else { continue };
-                if data.lists[i].contains(id) {
-                    dead.push((si, i));
+        // (segment, list, entries) for the deleted-entry counts.
+        let mut dead: Vec<(usize, usize, u32)> = Vec::new();
+        let mut per_seg = vec![0u32; self.segs.len()];
+        for (t, ids) in &by_term {
+            let Some(tid) = self.dict.id(t) else { continue };
+            for id in ids {
+                if let Ok(k) = seg_of.binary_search_by_key(id, |e| e.0) {
+                    per_seg[seg_of[k].1] += 1;
                 }
             }
+            for (si, n) in per_seg.iter_mut().enumerate().filter(|(_, n)| **n > 0) {
+                if let Some(i) = self.segs[si].data.find(tid) {
+                    dead.push((si, i, *n));
+                }
+                *n = 0;
+            }
         }
-        dead.sort_unstable();
         let mut touched: Vec<usize> = seg_of.iter().map(|e| e.1).collect();
         touched.sort_unstable();
         touched.dedup();
@@ -701,9 +711,8 @@ impl TextField {
             let dels = Arc::make_mut(&mut self.segs[si].dels);
             dels.ids.extend(seg_of.iter().filter(|e| e.1 == si).map(|e| e.0));
         }
-        for run in dead.chunk_by(|a, b| a == b) {
-            let (si, i) = run[0];
-            Arc::make_mut(&mut self.segs[si].dels).add_dead_n(i, run.len() as u32);
+        for (si, i, n) in dead {
+            Arc::make_mut(&mut self.segs[si].dels).add_dead_n(i, n);
         }
         // From the last, so a segment taken out leaves the others' places as they were.
         for &si in touched.iter().rev() {
@@ -1747,16 +1756,10 @@ mod tests {
         }
         assert_eq!(tf.segs.len(), 3);
         let remove = |tf: &mut TextField, model: &mut Model, ids: &[u32]| {
-            // Each word twice (a token comes once per place in a value), a word the document may not hold ("mu" is
-            // in each segment) and one in no dictionary.
+            // Each word twice (a token comes once per place in a value).
             let tokens: Vec<Vec<String>> = ids
                 .iter()
-                .map(|&id| {
-                    let mut t: Vec<String> =
-                        doc(id, 0).iter().flat_map(|(w, _)| [w.to_string(), w.to_string()]).collect();
-                    t.extend(["mu".to_string(), "nowhere".to_string()]);
-                    t
-                })
+                .map(|&id| doc(id, 0).iter().flat_map(|(w, _)| [w.to_string(), w.to_string()]).collect())
                 .collect();
             let docs: Vec<(u32, &[String])> = ids.iter().zip(&tokens).map(|(id, t)| (*id, &t[..])).collect();
             tf.remove_docs(&docs);
@@ -1777,6 +1780,26 @@ mod tests {
         assert_eq!(tf.segs.len(), before - 1, "the emptied segment is gone");
         tf.seal();
         assert_eq!(entries(&tf), model.entries());
+    }
+
+    #[test]
+    fn a_count_too_high_does_not_hide_a_live_document() {
+        // Two documents under "kept" in one sealed segment; one removed under a word it was never indexed under, so
+        // the word's count of deleted entries goes past the truth.
+        let mut tf = TextField::default();
+        for (id, words) in [(1u32, ["kept", "gone"]), (2, ["kept", "other"])] {
+            tf.claim(id);
+            for w in words {
+                tf.upsert(w.to_string(), id, &[0]);
+            }
+        }
+        tf.seal();
+        tf.remove_docs(&[(1, &["kept".to_string(), "gone".to_string(), "other".to_string()][..])]);
+        let other = tf.get("other").expect("document 2 still holds \"other\"");
+        assert_eq!(other.ids().collect::<Vec<_>>(), vec![2]);
+        assert!(tf.contains_term("other"));
+        assert_eq!(tf.get("kept").map(|p| p.ids().collect::<Vec<_>>()), Some(vec![2]));
+        assert!(tf.get("gone").is_none());
     }
 
     #[test]

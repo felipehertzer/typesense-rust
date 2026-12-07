@@ -902,7 +902,7 @@ impl ListCursor<'_> {
 // A term's postings across the segments of a text field (D1)
 
 /// One segment's postings of a term: the list, the documents deleted from that segment since it froze, and how many
-/// of this list's documents are among them (so the term's live count is exact without scanning).
+/// of this list's documents are among them (so the term's live count needs no scan).
 #[derive(Clone, Copy, Debug)]
 pub struct Part<'a> {
     pub list: &'a PostingList,
@@ -918,6 +918,13 @@ impl Part<'_> {
 
     pub fn live_len(&self) -> usize {
         self.list.len().saturating_sub(self.dead as usize)
+    }
+
+    /// Whether it holds a live entry: its count says so, or, when the count says none, an entry does. The count is
+    /// exact while each removal names the terms the document was indexed under (`TextField::remove_docs`); were it
+    /// ever too high, a live document would still be found.
+    pub fn has_live(&self) -> bool {
+        self.live_len() > 0 || self.list.ids().any(|id| self.live(id))
     }
 
     /// Each live entry, ids ascending.
@@ -970,7 +977,7 @@ impl<'a> Postings<'a> {
 
     /// The parts that hold any entry; None when there is none.
     pub fn from_parts(mut parts: Vec<Part<'a>>) -> Option<Self> {
-        parts.retain(|p| p.live_len() > 0);
+        parts.retain(Part::has_live);
         match parts.len() {
             0 => None,
             1 => Some(Postings { parts: PartsOf::One(parts[0]) }),
