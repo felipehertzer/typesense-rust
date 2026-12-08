@@ -6,6 +6,7 @@
 
 pub mod icu;
 pub mod kakasi;
+mod romanize;
 mod tokenizer;
 mod translit;
 #[rustfmt::skip]

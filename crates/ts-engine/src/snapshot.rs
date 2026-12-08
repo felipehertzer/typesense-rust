@@ -24,7 +24,7 @@ use std::time::{Duration, SystemTime};
 use ts_index::Index;
 
 /// Bump when the index layout or what gets indexed changes: older snapshots are then rebuilt.
-pub const FORMAT: u32 = 11;
+pub const FORMAT: u32 = 12;
 const MAGIC: &[u8; 8] = b"TSRSNAP1";
 const END: &[u8; 8] = b"TSRSNEND";
 

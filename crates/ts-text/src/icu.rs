@@ -1,5 +1,5 @@
 //! ICU for the locales v31 tokenizes with it (tokenizer.cpp:45-238): word breaks (`BreakIterator`),
-//! transliteration (`Traditional-Simplified` for zh, `Any-Latin;Latin-ASCII` for Cyrillic and Greek), NFKD (ko)
+//! transliteration (`Traditional-Simplified` for zh, `Any-Latin;Latin-ASCII` for what `romanize` leaves), NFKD (ko)
 //! and NFKC (th) normalization, case folding. The ICU C libraries are loaded at run time (`libicuuc`,
 //! `libicui18n`; `TS_ICU_LIB_DIR` names their folder), so a build without ICU still runs: those locales then
 //! answer that the locale is not supported.

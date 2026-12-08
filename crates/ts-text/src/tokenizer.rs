@@ -233,9 +233,10 @@ impl<'a> Tokenizer<'a> {
                     raw = stemmer.stem(&String::from_utf16_lossy(&raw)).encode_utf16().collect();
                 }
                 if do_transliterate {
-                    raw = icu.transliterate("Any-Latin;Latin-ASCII", &raw);
+                    crate::romanize::romanize(icu, locale, &raw).replace('"', "")
+                } else {
+                    String::from_utf16_lossy(&raw).replace('"', "")
                 }
-                String::from_utf16_lossy(&raw).replace('"', "")
             } else if self.normalize && locale == "th" {
                 match icu.nfkc(seg) {
                     Some(d) => String::from_utf16_lossy(

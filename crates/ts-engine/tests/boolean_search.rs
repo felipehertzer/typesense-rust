@@ -816,6 +816,34 @@ fn a_possessive_is_also_its_word() {
     assert_eq!(fx.bq("p", "title", "Deloitte"), v(&["2", "3", "4"]));
 }
 
+/// typesense#3216: with typos off a Cyrillic word only finds itself, and a prefix only the words it starts.
+#[test]
+fn cyrillic_letters_stay_apart() {
+    if ts_text::icu::icu().is_none() {
+        return;
+    }
+    let fx = Fx::new("cyrillic");
+    fx.collection(
+        "c",
+        json!([{"name": "title", "type": "string", "locale": "ru"}]),
+        &[
+            json!({"id": "1", "title": "шарики"}),
+            json!({"id": "2", "title": "жара"}),
+            json!({"id": "3", "title": "чай"}),
+            json!({"id": "4", "title": "каша"}),
+            json!({"id": "5", "title": "касса"}),
+        ],
+    );
+    let q =
+        |q: &str, prefix: &str| fx.ids("c", &[("q", q), ("query_by", "title"), ("prefix", prefix), ("num_typos", "0")]);
+    for word in ["сарики", "зара", "цай"] {
+        assert_eq!(q(word, "false"), v(NONE), "{word}");
+    }
+    assert_eq!(q("шарики", "false"), v(&["1"]));
+    assert_eq!(q("кас", "true"), v(&["5"]));
+    assert_eq!(q("каш", "true"), v(&["4"]));
+}
+
 #[test]
 fn a_stemmed_field_as_written_is_unstemmed() {
     let fx = Fx::new("stemmed");

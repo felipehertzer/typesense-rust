@@ -224,6 +224,16 @@ a body that does not parse. The differences fall into five groups.
   keeps the `s`, so `Deloitte` found `Deloitte’s` only in a stemmed field, and never case-sensitively. Queries are
   read as in v31, so `McDonalds` still finds `McDonald's`. An apostrophe in `symbols_to_index` or
   `token_separators` is left as v31 has it.
+- In the `ru`, `uk`, `be`, `bg` and `el` locales every letter keeps a token of its own (typesense#3216). v31 strips
+  the diacritics of ICU's `Any-Latin`, so ш, щ and с were all `s`, ж was `z`, я was `a`, ь and ъ were dropped,
+  η was `e` and ω `o`: with typos off "сарики" found "шарики". The letters are still written in ASCII, since typo
+  distance counts bytes: Cyrillic as GOST 7.79 System B with its marks as an `h` before the letter (ш `hs`, ж
+  `hz`, ч `hc`, х `x`, я `ya`, ь `q`), Greek as Beta Code (η `h`, θ `q`, ψ `y`, ω `w`). No code starts another, so a
+  prefix finds only the words it starts (`кас` finds `касса`, not `каша`); `тест` still finds `test`. Folded on
+  purpose: Russian `ё` is `е`, as it is mostly written; Greek accents, breathings, the diaeresis and final sigma, as
+  Elasticsearch's `greek_lowercase`; `sr` is Latin without diacritics as Elasticsearch's `serbian_normalization`
+  (шума, šuma and suma are one word, as Serbian Latin is typed), with ђ, љ, њ, џ as `dj`, `lj`, `nj`, `dz` where
+  v31 had `d`, `l`, `n`, `d`. A Cyrillic or Greek letter with no code (Kazakh `қ`) stays as it is.
 - `write-priority-max-percentage` is accepted and checked but has no effect: searches read a copy of the index that
   writes never change, so writes never hold searches back and there is nothing to limit.
 - A request body is read into memory up to `max-request-body-size` (`TYPESENSE_MAX_REQUEST_BODY_SIZE`, default 100
