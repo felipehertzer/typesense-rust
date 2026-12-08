@@ -65,7 +65,7 @@ cargo test --workspace
 - **Typesense's C++ suite.** 1,611 of its 1,800 tests are ported and pass. The other 189 test C++ internals that have
   no counterpart here, such as the ART tree or `spp` hash maps; the behaviour they pin down was checked against v31
   directly.
-- **This server's own tests.** 471 unit and integration tests.
+- **This server's own tests.** 486 unit and integration tests.
 - **Regenerating the port.** `crates/ts-v31-tests` is generated from Typesense's `test/*.cpp` by `port.py` plus the
   hand edits in `hand/`, so regenerating it needs a Typesense checkout:
 
@@ -196,6 +196,10 @@ a body that does not parse. The differences fall into five groups.
 - *Documents the schema no longer accepts.* A stored document that fails to index at start-up is logged and counted
   in the collection summary (`num_unindexed_documents`) instead of silently missing from searches; a full upsert
   indexes it again.
+- *Clusters.* `known_applied_index` in `/status` counts an entry once its write has finished, so a client that waits
+  for a follower to reach an index then reads every write up to it there. v31 reports braft's index, which counts a
+  document write once it is queued for indexing: Typesense's own API tests wait for that index before every read of
+  a follower, and could still read it without the write.
 - *Reported upstream.* The bugs in these Typesense issues and pull requests are fixed here: #1815, #2145, #2351,
   #2434, #2518, #2594, #2653, #2672, #2699, #2803, #2828, #2852, #2877, #2936, #2947, #2991, #3004, #3026, #3037,
   #3066, #3104, #3107, #3118, #3122, #3123, #3128, #3129, #3140, #3193, #3195, #3196, #3201 and #3210.

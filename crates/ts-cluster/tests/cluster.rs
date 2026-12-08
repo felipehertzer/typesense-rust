@@ -305,3 +305,45 @@ async fn writes_on_other_collections_are_not_held_by_a_slow_one() {
     cluster.shutdown().await;
     server.abort();
 }
+
+/// A document write runs in its collection's lane, still running after the state machine took it: the node counts
+/// it applied (`known_applied_index`) only once it has finished, and in `queued_writes` meanwhile, so a client that
+/// waits for a follower's applied index (the API tests' `waitForNodeSync`) then reads the write there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_write_counts_as_applied_once_it_has_finished() {
+    use openraft::async_runtime::WatchReceiver;
+    let root = tempfile::tempdir().unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let cluster = Cluster::new(options(root.path(), port, Path::new("")));
+    let m = Arc::new(Lanes::default());
+    cluster.start(m.clone(), &AtomicBool::new(false)).await.unwrap();
+    let app = ts_cluster::network::router(cluster.clone());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    wait_for("leader", || cluster.is_leader()).await;
+    wait_for("the leader's first entry applied", || {
+        let s = cluster.status();
+        s["last_index"] != 0 && s["known_applied_index"] == s["last_index"] && s["queued_writes"] == 0
+    })
+    .await;
+    let before = cluster.status()["last_index"].as_u64().unwrap();
+
+    let c = cluster.clone();
+    let slow = tokio::spawn(async move { c.write(write("a/1=slow")).await.unwrap() });
+    wait_for("the write taken by the state machine", || {
+        cluster.raft().unwrap().metrics().borrow_watched().last_applied.is_some_and(|l| l.index == before + 1)
+    })
+    .await;
+    let s = cluster.status();
+    assert!(!m.log.lock().unwrap().iter().any(|x| x == "a/1=slow"), "the slow write finished before the check");
+    assert_eq!(s["last_index"], before + 1);
+    assert_eq!(s["known_applied_index"], before, "a write still running counts as applied: {s}");
+    assert_eq!(s["queued_writes"], 1);
+
+    assert_eq!(200, slow.await.unwrap().status);
+    let s = cluster.status();
+    assert_eq!(s["known_applied_index"], before + 1, "{s}");
+    assert_eq!(s["queued_writes"], 0);
+    cluster.shutdown().await;
+    server.abort();
+}

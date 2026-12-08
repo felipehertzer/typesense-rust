@@ -6,7 +6,7 @@ use crate::log_store::LogStore;
 use crate::network::NetworkFactory;
 use crate::nodes::{fetch_nodes_config, parse_nodes, to_nodes_config};
 use crate::snapshot;
-use crate::state_machine::{LoadGate, Machine, StateMachine};
+use crate::state_machine::{Applied, LoadGate, Machine, StateMachine};
 use crate::types::{Entry, LogId, Membership, Node, NodeId, Peer, Raft, WriteRequest, WriteResponse};
 use openraft::async_runtime::WatchReceiver;
 use openraft::errors::{ClientWriteError, RaftError};
@@ -58,6 +58,8 @@ pub enum WriteError {
 struct NodeHandle {
     raft: Raft,
     log: LogStore,
+    /// The last entry whose write has finished (the state machine's).
+    applied: Arc<Mutex<Applied>>,
 }
 
 pub struct Cluster {
@@ -166,6 +168,15 @@ impl Cluster {
         self.node.read().expect("node").as_ref().map(|n| n.raft.clone())
     }
 
+    /// `known_applied_index`: the last entry whose write has finished, everything before it too. openraft's
+    /// `last_applied` counts an entry once the state machine has taken it, and a document write taken then may
+    /// still be running beside the others (v31's batched indexer queue), so a read of that node would not see it
+    /// yet (v31 reports braft's index, which has the same gap). 0 without a node.
+    pub fn known_applied_index(&self) -> u64 {
+        let applied = self.node.read().expect("node").as_ref().map(|n| n.applied.clone());
+        applied.and_then(|a| a.lock().expect("applied").last).map_or(0, |l| l.index)
+    }
+
     fn raft_config(&self) -> Result<Arc<openraft::Config>, String> {
         let t = self.opts.election_timeout_ms.max(10);
         let c = openraft::Config {
@@ -190,10 +201,11 @@ impl Cluster {
         let log = LogStore::open(&self.opts.state_dir.join("log")).map_err(|e| format!("raft log: {e}"))?;
         let sm = StateMachine::new(machine, &self.opts.state_dir, self.gate.clone())
             .map_err(|e| format!("state machine: {e}"))?;
+        let applied = sm.applied_handle();
         let term = [
             log.last_log_id().ok().flatten(),
             snapshot::latest(&self.opts.state_dir).ok().flatten().and_then(|(m, _)| m.last_log_id),
-            sm.applied_handle().lock().expect("applied").last,
+            applied.lock().expect("applied").last,
         ]
         .into_iter()
         .flatten()
@@ -204,7 +216,7 @@ impl Cluster {
         let raft = Raft::new(self.me.id(), self.raft_config()?, NetworkFactory::new(), log.clone(), sm)
             .await
             .map_err(|e| e.to_string())?;
-        Ok(NodeHandle { raft, log })
+        Ok(NodeHandle { raft, log, applied })
     }
 
     /// v31 `ReplicationState::start`: the nodes configuration resolved (a fresh node waits until every host
@@ -402,22 +414,23 @@ impl Cluster {
         self.raft().map_or(0, |r| braft_state(r.metrics().borrow_watched().state).0)
     }
 
-    /// v31 `get_status`. `queued_writes` counts the writes committed and not applied yet (v31: its batched
-    /// indexer's queue).
+    /// v31 `get_status`. `queued_writes` counts the writes committed and not finished yet (v31: its batched
+    /// indexer's queue); `known_applied_index` is the last entry whose write has finished, so a client that waits
+    /// for an index on a follower reads every write up to it.
     pub fn status(&self) -> serde_json::Value {
         let Some(raft) = self.raft() else {
             return serde_json::json!({"state": "NOT_READY", "committed_index": 0, "queued_writes": 0});
         };
         let m = raft.metrics().borrow_watched().clone();
         let committed = m.local_committed.as_ref().map_or(0, |l| l.index);
-        let applied = m.last_applied.as_ref().map_or(0, |l| l.index);
+        let taken = m.last_applied.as_ref().map_or(0, |l| l.index);
         serde_json::json!({
             "state": braft_state(m.state).1,
             "last_index": m.last_log_index.unwrap_or(0),
             "committed_index": committed,
-            "known_applied_index": applied,
+            "known_applied_index": self.known_applied_index(),
             "applying_index": 0,
-            "queued_writes": committed.saturating_sub(applied) as i64 + self.gate.queued.load(Ordering::Relaxed).max(0),
+            "queued_writes": committed.saturating_sub(taken) as i64 + self.gate.queued.load(Ordering::Relaxed).max(0),
         })
     }
 
@@ -526,7 +539,7 @@ impl Cluster {
             m.current_term,
             m.last_log_index.unwrap_or(0),
             m.local_committed.as_ref().map_or(0, |l| l.index),
-            m.last_applied.as_ref().map_or(0, |l| l.index),
+            self.known_applied_index(),
             self.pending_writes()
         );
         let wanted: BTreeMap<NodeId, Node> = peers.iter().map(|p| (p.id(), p.node())).collect();
