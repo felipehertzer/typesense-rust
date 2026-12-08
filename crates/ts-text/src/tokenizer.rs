@@ -108,6 +108,44 @@ pub struct Tokenizer<'a> {
     placeholder_op_prior: bool,
     /// The tokens of an ICU locale, made up front.
     icu_tokens: Option<std::vec::IntoIter<Token>>,
+    possessive: Possessive,
+    /// The word of the token `advance` found last when it is a possessive (`Possessive`), empty otherwise.
+    possessive_word: String,
+}
+
+/// Not in v31: an English possessive (`Deloitte’s`, `Deloitte's`) is also indexed as its word (`deloitte`), as
+/// Elasticsearch's `english_possessive` filter reads it, at the same position as v31's token (`deloittes`, the
+/// apostrophe dropped and the `s` kept). `Deloitte` then finds it as written, unstemmed (case-sensitive and Boolean
+/// searches), and every word v31 matched still matches (`McDonalds` finds `McDonald's`). The apostrophes are the
+/// filter's: `'`, `’` and `＇`.
+///
+/// Fed every character of a word in order, with the word's length before and after it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Possessive {
+    after_apostrophe: bool,
+    cut: Option<usize>,
+}
+
+impl Possessive {
+    pub fn is_apostrophe(ch: char) -> bool {
+        matches!(ch, '\'' | '\u{2019}' | '\u{FF07}')
+    }
+
+    pub fn read(&mut self, ch: char, before: usize, after: usize) {
+        if after > before {
+            self.cut = (self.after_apostrophe && matches!(ch, 's' | 'S')).then_some(before);
+            self.after_apostrophe = false;
+        } else {
+            // A dropped apostrophe after some of the word; other dropped characters leave a cut in place (`’s.`).
+            self.after_apostrophe = before > 0 && Self::is_apostrophe(ch);
+        }
+    }
+
+    /// Ends the word: its length without the `'s` when it ends with one.
+    pub fn finish(&mut self) -> Option<usize> {
+        self.after_apostrophe = false;
+        self.cut.take()
+    }
 }
 
 impl<'a> Tokenizer<'a> {
@@ -141,6 +179,8 @@ impl<'a> Tokenizer<'a> {
             placeholder_op_prior: false,
             icu_tokens: None,
             last: String::new(),
+            possessive: Possessive::default(),
+            possessive_word: String::new(),
         })
         .map(|mut t| {
             if let Some(icu) = icu
@@ -264,9 +304,24 @@ impl<'a> Tokenizer<'a> {
     /// Makes the token gathered in `out` the last one (`text`), stemmed when there is a stemmer, and empties `out`
     /// (both buffers keep their capacity: no allocation per token without a stemmer).
     fn finish_token(&mut self) {
+        let cut = self.possessive.finish();
+        self.possessive_word.clear();
         match self.stemmer {
-            Some(stemmer) if !self.phrase_search_op_prior => self.last = stemmer.stem(&self.out),
-            _ => std::mem::swap(&mut self.last, &mut self.out),
+            Some(stemmer) if !self.phrase_search_op_prior => {
+                self.last = stemmer.stem(&self.out);
+                if let Some(n) = cut {
+                    let word = stemmer.stem(&self.out[..n]);
+                    if word != self.last {
+                        self.possessive_word = word;
+                    }
+                }
+            }
+            _ => {
+                if let Some(n) = cut {
+                    self.possessive_word.push_str(&self.out[..n]);
+                }
+                std::mem::swap(&mut self.last, &mut self.out);
+            }
         }
         self.out.clear();
     }
@@ -274,6 +329,12 @@ impl<'a> Tokenizer<'a> {
     /// The text of the token `advance` found last.
     pub fn text(&self) -> &str {
         &self.last
+    }
+
+    /// The word of the token `advance` found last when that token is a possessive (`Possessive`): indexed at the
+    /// token's position too.
+    pub fn possessive_word(&self) -> Option<&str> {
+        (!self.possessive_word.is_empty()).then_some(self.possessive_word.as_str())
     }
 
     fn next_index(&mut self) -> usize {
@@ -294,6 +355,7 @@ impl Tokenizer<'_> {
     /// The next token, as `next` gives it, its text left in the tokenizer (`text`) until the next call: no copy of
     /// it is made (a highlight walks each hit's text a token at a time, and a `String` per token was most of it).
     pub fn advance(&mut self) -> Option<TokenAt> {
+        self.possessive_word.clear();
         if let Some(it) = self.icu_tokens.as_mut() {
             let t = it.next()?;
             self.last = t.text;
@@ -320,6 +382,7 @@ impl Tokenizer<'_> {
             if c.is_ascii() {
                 match self.stream_mode(c) {
                     StreamMode::Skip => {
+                        self.possessive.read(char::from(c), self.out.len(), self.out.len());
                         self.i += 1;
                         continue;
                     }
@@ -339,6 +402,8 @@ impl Tokenizer<'_> {
                         if self.out.is_empty() {
                             start = self.i;
                         }
+                        // Every path below adds this one character.
+                        self.possessive.read(char::from(c), self.out.len(), self.out.len() + 1);
                         // tokenizer.cpp:272-296. A `"` only reaches here when it is in
                         // symbols_to_index; it stays in the token.
                         if c == b'"' {
@@ -370,9 +435,11 @@ impl Tokenizer<'_> {
             }
             let ch = text[self.i..].chars().next().expect("index is on a char boundary");
             self.i += ch.len_utf8();
+            let before = self.out.len();
             if !self.normalize || !transliterate(ch, &mut self.out) {
                 self.out.push(ch);
             }
+            self.possessive.read(ch, before, self.out.len());
         }
 
         // tokenizer.cpp:353-367

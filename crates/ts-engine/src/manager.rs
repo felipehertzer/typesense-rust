@@ -2916,7 +2916,8 @@ mod tests {
                     .collect();
             m.do_search_in_place(&mut p, &serde_json::Map::new()).expect("search")["found"].as_u64().expect("found")
         };
-        assert_eq!((found("bank"), found("fabrikam west"), found("contoso")), (1, 1, 0), "before the alter");
+        // `Contoso's` is also indexed as `contoso` (`ts_text::Possessive`).
+        assert_eq!((found("bank"), found("fabrikam west"), found("contoso")), (1, 1, 1), "before the alter");
         let mut change = json!({"fields": [
             {"name": "title", "drop": true},
             {"name": "title", "type": "string", "stem": true, "token_separators": ["-"]},

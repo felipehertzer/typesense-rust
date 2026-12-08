@@ -769,6 +769,54 @@ fn case_highlights_mark_the_spelling_matched_only() {
 }
 
 #[test]
+fn a_possessive_is_also_its_word() {
+    let fx = Fx::new("possessive");
+    fx.collection(
+        "p",
+        json!([{"name": "title", "type": "string", "case_sensitive": true}]),
+        &[
+            json!({"id": "1", "title": "Deloitte’s results"}),
+            json!({"id": "2", "title": "Deloitte's audit."}),
+            json!({"id": "3", "title": "Deloitte hires"}),
+            json!({"id": "4", "title": "deloitte’s rival"}),
+            json!({"id": "5", "title": "Deloittes Ltd"}),
+        ],
+    );
+    // The word as written finds its possessives; the possessive as written finds what v31 found.
+    assert_eq!(fx.bq("p", "title", "caseSensitive:(Deloitte)"), v(&["1", "2", "3"]));
+    assert_eq!(fx.bq("p", "title", "caseSensitive:(deloitte)"), v(&["4"]));
+    assert_eq!(fx.bq("p", "title", "caseSensitive:(Deloitte’s)"), v(&["1", "2", "5"]));
+    assert_eq!(fx.bq("p", "title", "caseSensitive:(Deloittes)"), v(&["1", "2", "5"]));
+    assert_eq!(fx.bq("p", "title", "Deloitte"), v(&["1", "2", "3", "4"]));
+    assert_eq!(fx.bq("p", "title", "Deloittes"), v(&["1", "2", "4", "5"]));
+    assert_eq!(fx.bq("p", "title", "\"Deloitte results\""), v(&["1"]));
+    assert_eq!(fx.bq("p", "title", "\"Deloitte's results\""), v(&["1"]));
+    let q = |q: &str, case: &str| {
+        fx.ids(
+            "p",
+            &[("q", q), ("query_by", "title"), ("case_sensitive", case), ("prefix", "false"), ("num_typos", "0")],
+        )
+    };
+    assert_eq!(q("Deloitte", "true"), v(&["1", "2", "3"]));
+    assert_eq!(q("Deloitte", "false"), v(&["1", "2", "3", "4"]));
+    let snippet = |q: &str, prefix: &str| {
+        let r = fx
+            .search(
+                "p",
+                &[("q", q), ("query_by", "title"), ("prefix", prefix), ("num_typos", "0"), ("filter_by", "id:1")],
+            )
+            .expect("search");
+        r["hits"][0]["highlight"]["title"]["snippet"].clone()
+    };
+    assert_eq!(snippet("Deloitte", "false"), json!("<mark>Deloitte’s</mark> results"));
+    assert_eq!(snippet("Deloi", "true"), json!("<mark>Deloi</mark>tte’s results"));
+    // A change takes the word out with the token.
+    fx.write("p", "upsert", &[json!({"id": "1", "title": "Other results"})]);
+    assert_eq!(fx.bq("p", "title", "caseSensitive:(Deloitte)"), v(&["2", "3"]));
+    assert_eq!(fx.bq("p", "title", "Deloitte"), v(&["2", "3", "4"]));
+}
+
+#[test]
 fn a_stemmed_field_as_written_is_unstemmed() {
     let fx = Fx::new("stemmed");
     fx.collection(

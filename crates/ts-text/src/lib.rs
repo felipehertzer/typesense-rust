@@ -15,8 +15,8 @@ mod translit_table;
 mod tests;
 
 pub use tokenizer::{
-    Stemmer, Token, TokenAt, Tokenizer, TokenizerOptions, UnsupportedLocale, has_word_tokenizer, is_accent_folded,
-    is_cyrillic, normalize_ascii_no_spaces, tokenize, uses_default_path,
+    Possessive, Stemmer, Token, TokenAt, Tokenizer, TokenizerOptions, UnsupportedLocale, has_word_tokenizer,
+    is_accent_folded, is_cyrillic, normalize_ascii_no_spaces, tokenize, uses_default_path,
 };
 
 /// What the default locale indexes for a non-ASCII character (`é` → `e`, `ß` → `ss`): its ASCII letters and digits,

@@ -9,15 +9,15 @@
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
 use ts_schema::{Field, types};
-use ts_text::{Tokenizer, TokenizerOptions};
+use ts_text::{Possessive, Tokenizer, TokenizerOptions};
 
 /// Token → its offsets in one field of one document. FxHash: a document's tokens are hashed once each, and SipHash
 /// was the larger part of an import's hashing.
 pub type Offsets = HashMap<String, Vec<u32>, rustc_hash::FxBuildHasher>;
 
 /// Not in v31: a `case_sensitive` field is also indexed as written, in a text field named as the field with this
-/// suffix: every word under its spelling (`cased_form`, unstemmed), at the positions the field gives it (same
-/// offsets layout). Searching it is searching the field case-sensitively (`caseSensitive:` in a boolean query, the
+/// suffix: every word under its spelling (`cased_form`, unstemmed; a possessive also under its word's, `cased_forms`),
+/// at the positions the field gives it (same offsets layout). Searching it is searching the field case-sensitively (`caseSensitive:` in a boolean query, the
 /// `case_sensitive` search parameter for `q`).
 pub const CASE_SUFFIX: &str = "\u{1}case";
 
@@ -31,8 +31,16 @@ pub fn case_field(field: &str) -> String {
 /// locale's tokens drop them, the capitals kept (`Café` is `Cafe`): case tells words apart, accents do not, for the
 /// capitalised forms as for the lowercase ones (which are the token's).
 pub fn cased_form(original: &str, symbols: &[u8]) -> String {
+    cased_forms(original, symbols).0
+}
+
+/// `cased_form`, and the spelling of its word when it is a possessive (`Contoso’s`: `Contosos` and `Contoso`,
+/// `ts_text::Possessive`), which the index also holds at its position.
+pub fn cased_forms(original: &str, symbols: &[u8]) -> (String, Option<String>) {
     let mut out = String::with_capacity(original.len());
+    let mut possessive = Possessive::default();
     for c in original.chars() {
+        let before = out.len();
         if c.is_ascii() {
             if c.is_ascii_alphanumeric() || symbols.contains(&(c as u8)) {
                 out.push(c);
@@ -44,8 +52,10 @@ pub fn cased_form(original: &str, symbols: &[u8]) -> String {
                 None => out.push(c),
             }
         }
+        possessive.read(c, before, out.len());
     }
-    out
+    let word = possessive.finish().map(|n| out[..n].to_owned());
+    (out, word)
 }
 
 /// Not in v31: the sort column (`Index::sort`) of an `ingress` string field's first paragraph is the field's name with
@@ -68,7 +78,7 @@ pub fn lead_end(text: &str, field: &Field, symbols: &[u8], separators: &[u8]) ->
     }
     let (symbols, separators) = field_chars(field, symbols, separators);
     let mut end = 0u32;
-    tokens_of(&text[..brk], field, &symbols, &separators, |_, idx, _| end = idx as u32 + 1);
+    tokens_of(&text[..brk], field, &symbols, &separators, |_, idx, _, _| end = idx as u32 + 1);
     Some(end)
 }
 
@@ -88,22 +98,26 @@ pub fn field_chars(field: &Field, symbols: &[u8], separators: &[u8]) -> (Vec<u8>
 }
 
 /// The terms of `text` for its field (`case` false), or for the field's `case_field` (`case` true: each word's
-/// spelling), with their token indexes.
+/// spelling), with their token indexes. A possessive's word follows its term at the same index, flagged
+/// (`ts_text::Possessive`).
 fn keys_of(
     text: &str,
     field: &Field,
     symbols: &[u8],
     separators: &[u8],
     case: bool,
-    mut each: impl FnMut(String, usize),
+    mut each: impl FnMut(String, usize, bool),
 ) {
     if !case {
-        return tokens_of(text, field, symbols, separators, |t, idx, _| each(t, idx));
+        return tokens_of(text, field, symbols, separators, |t, idx, _, word| {
+            each(t, idx, false);
+            if let Some(w) = word {
+                each(w, idx, true);
+            }
+        });
     }
     let max = field.truncate_len as usize;
-    tokens_of(text, field, symbols, separators, |_, idx, span| {
-        let Some(original) = text.get(span.0..=span.1) else { return };
-        let mut spelling = cased_form(original, symbols);
+    let cut = |mut spelling: String| {
         if max > 0 && spelling.len() > max {
             let mut end = max;
             while !spelling.is_char_boundary(end) {
@@ -111,18 +125,29 @@ fn keys_of(
             }
             spelling.truncate(end);
         }
+        spelling
+    };
+    tokens_of(text, field, symbols, separators, |_, idx, span, _| {
+        let Some(original) = text.get(span.0..=span.1) else { return };
+        let (spelling, word) = cased_forms(original, symbols);
+        let spelling = cut(spelling);
+        let word = word.map(cut).filter(|w| !w.is_empty() && *w != spelling);
         if !spelling.is_empty() {
-            each(spelling, idx);
+            each(spelling, idx, false);
+        }
+        if let Some(w) = word {
+            each(w, idx, true);
         }
     });
 }
 
+/// Each token with its index, its span and the possessive's word (`Tokenizer::possessive_word`).
 fn tokens_of(
     text: &str,
     field: &Field,
     symbols: &[u8],
     separators: &[u8],
-    mut each: impl FnMut(String, usize, (usize, usize)),
+    mut each: impl FnMut(String, usize, (usize, usize), Option<String>),
 ) {
     let opts = TokenizerOptions {
         normalize: true,
@@ -133,18 +158,19 @@ fn tokens_of(
         stemmer: field.stemmer.get(),
         ..Default::default()
     };
-    let Ok(tok) = Tokenizer::new(text, opts) else { return };
-    for t in tok {
-        if t.text.is_empty() {
+    let Ok(mut tok) = Tokenizer::new(text, opts) else { return };
+    let max = field.truncate_len as usize;
+    // v31 `token.erase(truncate_len)` cuts bytes.
+    let cut = |s: &str| {
+        if max > 0 && s.len() > max { String::from_utf8_lossy(&s.as_bytes()[..max]).into_owned() } else { s.to_owned() }
+    };
+    while let Some(at) = tok.advance() {
+        if tok.text().is_empty() {
             continue;
         }
-        let mut s = t.text;
-        let max = field.truncate_len as usize;
-        if max > 0 && s.len() > max {
-            // v31 `token.erase(truncate_len)` cuts bytes.
-            s = String::from_utf8_lossy(&s.as_bytes()[..max]).into_owned();
-        }
-        each(s, t.index, (t.start, t.end));
+        let s = cut(tok.text());
+        let word = tok.possessive_word().map(cut).filter(|w| *w != s);
+        each(s, at.index, (at.start, at.end), word);
     }
 }
 
@@ -154,8 +180,10 @@ pub fn tokenize_string(text: &str, field: &Field, symbols: &[u8], separators: &[
 }
 
 fn string_keys(text: &str, field: &Field, symbols: &[u8], separators: &[u8], case: bool, out: &mut Offsets) {
+    // The last token, and the word at its position when it is a possessive: both end the text.
     let mut last: Option<String> = None;
-    keys_of(text, field, symbols, separators, case, |tok, idx| {
+    let mut last_word: Option<String> = None;
+    keys_of(text, field, symbols, separators, case, |tok, idx, word| {
         // A token seen before takes no copy of its text (most of a long text's occurrences).
         match out.get_mut(tok.as_str()) {
             Some(v) => v.push(idx as u32 + 1),
@@ -163,12 +191,17 @@ fn string_keys(text: &str, field: &Field, symbols: &[u8], separators: &[u8], cas
                 out.insert(tok.clone(), vec![idx as u32 + 1]);
             }
         }
-        last = Some(tok);
+        if word {
+            last_word = Some(tok);
+        } else {
+            last = Some(tok);
+            last_word = None;
+        }
     });
-    if !out.is_empty()
-        && let Some(l) = last
-    {
-        out.entry(l).or_default().push(0);
+    if !out.is_empty() {
+        for l in [last, last_word].into_iter().flatten() {
+            out.entry(l).or_default().push(0);
+        }
     }
 }
 
@@ -188,10 +221,16 @@ fn string_array_keys(
     for (array_index, s) in strings.iter().enumerate() {
         let mut token_set: BTreeSet<String> = BTreeSet::new();
         let mut last: Option<String> = None;
-        keys_of(s, field, symbols, separators, case, |tok, idx| {
+        let mut last_word: Option<String> = None;
+        keys_of(s, field, symbols, separators, case, |tok, idx, word| {
             out.entry(tok.clone()).or_default().push(idx as u32 + 1);
             token_set.insert(tok.clone());
-            last = Some(tok);
+            if word {
+                last_word = Some(tok);
+            } else {
+                last = Some(tok);
+                last_word = None;
+            }
         });
         if token_set.is_empty() {
             continue;
@@ -202,7 +241,7 @@ fn string_array_keys(
             v.push(lastv);
             v.push(array_index as u32);
         }
-        if let Some(l) = last {
+        for l in [last, last_word].into_iter().flatten() {
             out.entry(l).or_default().push(0);
         }
     }
@@ -295,7 +334,7 @@ pub fn case_offsets(
 /// `case_field`'s with `case`).
 pub fn string_field_tokens(v: &Value, field: &Field, symbols: &[u8], separators: &[u8], case: bool) -> Vec<String> {
     let mut tokens = Vec::new();
-    let mut push = |s: &str| keys_of(s, field, symbols, separators, case, |t, _| tokens.push(t));
+    let mut push = |s: &str| keys_of(s, field, symbols, separators, case, |t, _, _| tokens.push(t));
     match v {
         Value::String(s) => push(s),
         Value::Array(a) => {

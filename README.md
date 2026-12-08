@@ -218,6 +218,12 @@ a body that does not parse. The differences fall into five groups.
 
 **Different on purpose.**
 
+- An English possessive is also indexed as its word, at the same position: `Deloitte’s` and `Deloitte's` are found
+  by `deloitte` as well as by v31's `deloittes` (Elasticsearch's `english_possessive` filter, apostrophes `'`, `’`
+  and `＇`; the default locale and `en`, and every `case_sensitive` field's spellings). v31 drops the apostrophe and
+  keeps the `s`, so `Deloitte` found `Deloitte’s` only in a stemmed field, and never case-sensitively. Queries are
+  read as in v31, so `McDonalds` still finds `McDonald's`. An apostrophe in `symbols_to_index` or
+  `token_separators` is left as v31 has it.
 - `write-priority-max-percentage` is accepted and checked but has no effect: searches read a copy of the index that
   writes never change, so writes never hold searches back and there is nothing to limit.
 - A request body is read into memory up to `max-request-body-size` (`TYPESENSE_MAX_REQUEST_BODY_SIZE`, default 100

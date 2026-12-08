@@ -355,21 +355,32 @@ impl ValueCtx<'_> {
     }
 
     /// Token `t` of `text`'s identity and leaf: its text and the leaf of that, else (leaves searched as written) its
-    /// spelling (`ts_index::analyze::cased_form`) and the leaf of that.
+    /// spelling (`ts_index::analyze::cased_form`) and the leaf of that. A possessive is also its word
+    /// (`ts_text::Possessive`, indexed at its position): the word's leaf when the token has none.
     fn leaf_of<'t>(
         &self,
         text: &str,
         token: &'t str,
+        word: Option<&'t str>,
         start: usize,
         end: usize,
     ) -> (std::borrow::Cow<'t, str>, Option<&QTokenLeaf>) {
         if let Some(l) = self.leaves.get(token) {
             return (std::borrow::Cow::Borrowed(token), Some(l));
         }
+        if let Some((w, l)) = word.and_then(|w| self.leaves.get(w).map(|l| (w, l))) {
+            return (std::borrow::Cow::Borrowed(w), Some(l));
+        }
         if self.case_leaves.is_empty() {
             return (std::borrow::Cow::Borrowed(token), None);
         }
-        let spelling = text.get(start..=end).map_or_default(|o| ts_index::analyze::cased_form(o, self.symbols));
+        let (spelling, word) =
+            text.get(start..=end).map_or_default(|o| ts_index::analyze::cased_forms(o, self.symbols));
+        if self.case_leaves.get(&spelling).is_none()
+            && let Some((w, l)) = word.and_then(|w| self.case_leaves.get(&w).map(|l| (w, l)))
+        {
+            return (std::borrow::Cow::Owned(w), Some(l));
+        }
         let leaf = self.case_leaves.get(&spelling);
         (std::borrow::Cow::Owned(spelling), leaf)
     }
@@ -932,15 +943,15 @@ impl Highlighter<'_> {
         let mut raw_token_index = 0usize;
         let mut listed_at = 0usize;
         loop {
-            let (t_text, at): (&str, ts_text::TokenAt) = match stream.as_mut() {
+            let (t_text, t_word, at): (&str, Option<&str>, ts_text::TokenAt) = match stream.as_mut() {
                 Some(s) => {
                     let Some(at) = s.advance() else { break };
-                    (s.text(), at)
+                    (s.text(), s.possessive_word(), at)
                 }
                 None => {
                     let Some(t) = tokens.get(listed_at) else { break };
                     listed_at += 1;
-                    (t.text.as_str(), ts_text::TokenAt { index: t.index, start: t.start, end: t.end })
+                    (t.text.as_str(), None, ts_text::TokenAt { index: t.index, start: t.start, end: t.end })
                 }
             };
             raw_token_index = at.index;
@@ -953,7 +964,7 @@ impl Highlighter<'_> {
             }
             // A token is known by its text, or in a field searched as written by its spelling (v31 marks every later
             // occurrence of a token found once: as written, the same spelling only).
-            let (hit_key, leaf) = c.leaf_of(text, t_text, tok_start, tok_end);
+            let (hit_key, leaf) = c.leaf_of(text, t_text, t_word, tok_start, tok_end);
             // A leaf searched in the first paragraph only is no match past it (`ingress:`).
             let past = c.past_its_paragraph(hit_key.as_ref(), raw_token_index, m.index);
             let leaf = if past { None } else { leaf };

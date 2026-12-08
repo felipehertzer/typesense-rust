@@ -106,6 +106,59 @@ fn curly_quotes_and_typography() {
     assert_eq!(norm("em—dash en–dash ellipsis… bullet•point"), ["emdash", "endash", "ellipsis", "bulletopoint"]);
 }
 
+/// Each token with the possessive's word (`Tokenizer::possessive_word`).
+fn with_words(text: &str, options: TokenizerOptions<'_>) -> Vec<(String, Option<String>)> {
+    let mut tok = Tokenizer::new(text, options).unwrap();
+    let mut out = Vec::new();
+    while tok.advance().is_some() {
+        out.push((tok.text().to_owned(), tok.possessive_word().map(str::to_owned)));
+    }
+    out
+}
+
+#[test]
+fn a_possessive_is_also_its_word() {
+    let w = |t: &str, word: Option<&str>| (t.to_owned(), word.map(str::to_owned));
+    // The tokens stay v31's; the word comes with them.
+    assert_eq!(
+        with_words("Deloitte’s results", TokenizerOptions::default()),
+        [w("deloittes", Some("deloitte")), w("results", None)]
+    );
+    assert_eq!(
+        with_words("Deloitte's. DELOITTE’S Deloitte＇s it's 1990’s", TokenizerOptions::default())
+            .into_iter()
+            .map(|(_, word)| word)
+            .collect::<Vec<_>>(),
+        ["deloitte", "deloitte", "deloitte", "it", "1990"].map(|x| Some(x.to_owned()))
+    );
+    // Not a possessive: other letters after the apostrophe, more after the `s`, no word before, no `s`.
+    assert!(
+        with_words("don't O'Brien Deloitte’st Deloitte’s2 ’s Directors’ rock'n'roll", TokenizerOptions::default())
+            .iter()
+            .all(|(_, word)| word.is_none())
+    );
+    let opts = |symbols: &'static [u8], separators: &'static [u8]| TokenizerOptions {
+        symbols_to_index: symbols,
+        separators,
+        ..Default::default()
+    };
+    // An apostrophe the collection indexes or splits on is not dropped: no possessive.
+    assert_eq!(with_words("Deloitte's", opts(b"'", b"")), [w("deloitte's", None)]);
+    assert_eq!(with_words("Deloitte's", opts(b"", b"'")), [w("deloitte", None), w("s", None)]);
+    assert_eq!(with_words("Deloitte's-led", opts(b"-", b"")), [w("deloittes-led", None)]);
+    let raw = TokenizerOptions { normalize: false, ..Default::default() };
+    assert_eq!(with_words("Deloitte’s", raw), [w("Deloitte’s", None)]);
+    // Stemmed, the word is given only when its stem is another.
+    struct Plural;
+    impl Stemmer for Plural {
+        fn stem(&self, word: &str) -> String {
+            word.strip_suffix('s').unwrap_or(word).to_owned()
+        }
+    }
+    let stemmed = TokenizerOptions { stemmer: Some(&Plural), ..Default::default() };
+    assert_eq!(with_words("Deloitte’s James’s", stemmed), [w("deloitte", None), w("james", Some("jame"))]);
+}
+
 #[test]
 fn accented_names() {
     assert_eq!(
