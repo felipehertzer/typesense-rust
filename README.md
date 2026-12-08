@@ -218,6 +218,10 @@ a body that does not parse. The differences fall into five groups.
 
 **Different on purpose.**
 
+- JSON nested deeper than 128 arrays or objects is refused as bad JSON (400), as serde_json and Elasticsearch
+  refuse it. v31's nlohmann parser builds any depth; a Rust value that deep is dropped recursively, and a ~100 KB
+  body of `[` sent to `/multi_search` without a key (its body is read for the searches' own keys) overflowed a
+  worker thread's stack and stopped the server.
 - An English possessive is also indexed as its word, at the same position: `Deloitte’s` and `Deloitte's` are found
   by `deloitte` as well as by v31's `deloittes` (Elasticsearch's `english_possessive` filter, apostrophes `'`, `’`
   and `＇`; the default locale and `en`, and every `case_sensitive` field's spellings). v31 drops the apostrophe and

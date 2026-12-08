@@ -467,6 +467,11 @@ const CONTROL_MESSAGES: [&str; 32] = [
     "invalid string: control character U+001F (US) must be escaped to \\u001F",
 ];
 
+/// The deepest nesting the parser builds, as serde_json (tried first) allows. nlohmann builds any depth, but a Rust
+/// `Value` nested deeper than a few tens of thousands is dropped recursively and overflows a worker thread's stack:
+/// a ~100 KB body of `[` crashed the server before its key was checked.
+pub const MAX_DEPTH: usize = 128;
+
 /// An open container of `sax_dom_parser`: an array, or an object with the key of the value being read.
 enum Frame {
     Array(Vec<Value>),
@@ -523,6 +528,14 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Refuses to open a container past [`MAX_DEPTH`], an empty one too.
+    fn deeper(&self) -> Result<(), String> {
+        if self.frames.len() < MAX_DEPTH {
+            return Ok(());
+        }
+        Err(self.at(&format!("syntax error while parsing value - nesting is deeper than {MAX_DEPTH} levels")))
+    }
+
     fn key(&mut self) -> String {
         String::from_utf8(std::mem::take(&mut self.lexer.token_buffer)).unwrap_or_default()
     }
@@ -543,6 +556,7 @@ impl<'a> Parser<'a> {
             if !skip_to_state_evaluation {
                 match self.last {
                     Tok::BeginObject => {
+                        self.deeper()?;
                         if self.get_token() == Tok::EndObject {
                             self.put(Value::Object(Map::new()));
                         } else {
@@ -559,6 +573,7 @@ impl<'a> Parser<'a> {
                         }
                     }
                     Tok::BeginArray => {
+                        self.deeper()?;
                         if self.get_token() == Tok::EndArray {
                             self.put(Value::Array(Vec::new()));
                         } else {
@@ -650,6 +665,32 @@ impl<'a> Parser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nesting_past_the_limit_is_refused_and_never_overflows_the_stack() {
+        let nested = |open: &str, inner: &str, close: &str, depth: usize| {
+            format!("{}{inner}{}", open.repeat(depth), close.repeat(depth))
+        };
+        for (open, inner, close) in [("[", "", "]"), ("{\"a\":", "1", "}")] {
+            let at_limit = nested(open, inner, close, MAX_DEPTH);
+            assert!(parse(at_limit.as_bytes()).is_ok(), "{open} x {MAX_DEPTH}");
+            assert!(Parser::new(at_limit.as_bytes()).parse().is_ok(), "{open} x {MAX_DEPTH}, this parser alone");
+            let over = nested(open, inner, close, MAX_DEPTH + 1);
+            let refused = parse(over.as_bytes()).unwrap_err();
+            assert!(refused.contains("nesting is deeper than 128 levels"), "{refused}");
+        }
+        // The body that crashed 0.1.8: on a thread with a tokio worker's 2 MiB stack, parsed and dropped.
+        let attack = nested("[", "", "]", 200_000);
+        let refused = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || parse(attack.as_bytes()).map(drop))
+            .unwrap()
+            .join()
+            .expect("no stack overflow");
+        assert!(
+            refused.unwrap_err().starts_with("[json.exception.parse_error.101] parse error at line 1, column 129:")
+        );
+    }
 
     #[test]
     fn errors_like_nlohmann() {
