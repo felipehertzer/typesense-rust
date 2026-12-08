@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "ts-auth"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "getrandom 0.4.3",
  "hmac",
@@ -2107,7 +2107,7 @@ dependencies = [
 
 [[package]]
 name = "ts-cluster"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "axum",
  "base64",
@@ -2124,7 +2124,7 @@ dependencies = [
 
 [[package]]
 name = "ts-embed"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "flate2",
@@ -2143,7 +2143,7 @@ dependencies = [
 
 [[package]]
 name = "ts-engine"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "base64",
@@ -2171,7 +2171,7 @@ dependencies = [
 
 [[package]]
 name = "ts-harness"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "clap",
@@ -2184,7 +2184,7 @@ dependencies = [
 
 [[package]]
 name = "ts-index"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "memmap2",
  "num-bigint",
@@ -2201,7 +2201,7 @@ dependencies = [
 
 [[package]]
 name = "ts-json"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "rayon",
  "serde_json",
@@ -2209,7 +2209,7 @@ dependencies = [
 
 [[package]]
 name = "ts-proto"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "bitpacking",
@@ -2224,7 +2224,7 @@ dependencies = [
 
 [[package]]
 name = "ts-query"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "serde_json",
  "ts-json",
@@ -2233,7 +2233,7 @@ dependencies = [
 
 [[package]]
 name = "ts-schema"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "serde_json",
  "ts-snowball",
@@ -2242,7 +2242,7 @@ dependencies = [
 
 [[package]]
 name = "ts-search"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "rayon",
  "roaring",
@@ -2257,7 +2257,7 @@ dependencies = [
 
 [[package]]
 name = "ts-server"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "axum",
@@ -2289,14 +2289,14 @@ dependencies = [
 
 [[package]]
 name = "ts-snowball"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "rustc-hash",
 ]
 
 [[package]]
 name = "ts-store"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "rocksdb",
@@ -2304,7 +2304,7 @@ dependencies = [
 
 [[package]]
 name = "ts-text"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "encoding_rs",
  "libloading 0.9.1",
@@ -2312,7 +2312,7 @@ dependencies = [
 
 [[package]]
 name = "ts-v31-tests"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "axum",
  "flate2",
@@ -2336,7 +2336,7 @@ dependencies = [
 
 [[package]]
 name = "ts-vector"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "half",
  "libc",
