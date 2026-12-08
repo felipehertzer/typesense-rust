@@ -84,7 +84,7 @@ const SPECS: &[Spec] = &[
     spec!("enable-cors", None, ["TYPESENSE_ENABLE_CORS"], Bool, "true", Use::Used),
     spec!("cors-domains", None, ["TYPESENSE_CORS_DOMAINS"], Str, "", Use::Used),
     spec!("max-memory-ratio", None, ["TYPESENSE_MAX_MEMORY_RATIO"], Float, "1", Use::NoEffect("deprecated in v31")),
-    spec!("snapshot-interval-seconds", None, ["TYPESENSE_SNAPSHOT_INTERVAL_SECONDS"], Int, "3600", CLUSTER),
+    spec!("snapshot-interval-seconds", None, ["TYPESENSE_SNAPSHOT_INTERVAL_SECONDS"], Int, "3600", Use::Used),
     spec!(
         "snapshot-max-byte-count-per-rpc",
         None,

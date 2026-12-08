@@ -10,14 +10,17 @@
 //! - At start: the snapshot is loaded; each pre-image is taken out of the index and the document's current
 //!   version (if any) indexed; documents created after the snapshot are indexed. This holds after a crash
 //!   too, since pre-images and documents are written together.
-//! - A snapshot is written at shutdown and when the changes since the last one pass a limit
-//!   (`CollectionManager::snapshot_if_needed`); the old epoch's pre-images are then deleted.
+//! - A snapshot is written at shutdown and, checked every minute (`CollectionManager::snapshot_if_needed`), once
+//!   something changed and either `snapshot-interval-seconds` passed since the last one (v31's raft snapshot timer,
+//!   default an hour) or the changes reached a fixed count: a restart replays at most that, whatever the collection's
+//!   size. The old epoch's pre-images are then deleted.
 //! - A snapshot from another schema (`fingerprint`) or index format (`FORMAT`) is ignored and the index is
 //!   rebuilt.
 
 use roaring::RoaringBitmap;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::Path;
+use std::time::{Duration, SystemTime};
 use ts_index::Index;
 
 /// Bump when the index layout or what gets indexed changes: older snapshots are then rebuilt.
@@ -56,6 +59,8 @@ pub struct SnapshotState {
     pub pre_imaged: RoaringBitmap,
     /// Documents written or deleted since the snapshot.
     pub changes: u64,
+    /// When the snapshot was cut (as of a restart: when its file was written); None until the first.
+    pub taken: Option<SystemTime>,
     /// The snapshot being written, while it is: writes go on meanwhile, and each first change to a document it
     /// holds saves that document's pre-image for it too.
     pub window: Option<Window>,
@@ -63,11 +68,12 @@ pub struct SnapshotState {
 
 /// A snapshot being written (`SnapshotState::window`): its epoch, the next sequence id at its cut, and the documents
 /// whose pre-image it already has.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Window {
     pub epoch: u64,
     pub base_next_seq: u32,
     pub pre_imaged: RoaringBitmap,
+    pub taken: SystemTime,
 }
 
 impl SnapshotState {
@@ -77,6 +83,11 @@ impl SnapshotState {
         let current = self.epoch > 0 && seq_id < self.base_next_seq && !self.pre_imaged.contains(seq_id);
         let window = self.window.as_ref().is_some_and(|w| seq_id < w.base_next_seq && !w.pre_imaged.contains(seq_id));
         (current, window)
+    }
+
+    /// How long ago the snapshot was cut; None without one. A clock set back reads as just now.
+    pub fn age(&self) -> Option<Duration> {
+        self.taken.map(|t| t.elapsed().unwrap_or_default())
     }
 }
 
@@ -235,6 +246,93 @@ mod tests {
         assert!(diff.is_empty(), "replayed vs rebuilt differ: {diff:?}");
         // And a clean restart from the snapshot the rebuild wrote.
         assert_eq!(canonical(&open()), rebuilt);
+        std::fs::remove_dir_all(&dir).expect("cleanup");
+    }
+
+    /// A restart replays the changes since the last snapshot, and the snapshot is written again once
+    /// `snapshot-interval-seconds` passed since it: its age goes on from its file across restarts, so changes replayed at
+    /// one start are not replayed again at every later one (they were, until 2% of the documents had changed).
+    #[test]
+    fn a_restart_replays_only_the_changes_since_the_interval() {
+        use crate::{CollectionManager, ImportOptions, IndexOperation};
+        use serde_json::json;
+        use std::sync::Arc;
+        use std::time::{Duration, SystemTime};
+        let dir = std::env::temp_dir().join(format!("ts-engine-interval-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let open = || {
+            let store =
+                Arc::new(ts_store::Store::open(&dir.join("db"), &ts_store::StoreOptions::default()).expect("store"));
+            CollectionManager::open(store, Some(&dir)).expect("open")
+        };
+        let import = |m: &CollectionManager, from: u32, to: u32| {
+            let c = m.get("c").expect("collection");
+            let mut lines: Vec<String> = (from..to)
+                .map(|i| json!({"id": i.to_string(), "title": format!("story {i}"), "n": i}).to_string())
+                .collect();
+            c.add_many(&mut lines, "", &ImportOptions::new(IndexOperation::parse("upsert")), m);
+            for l in &lines {
+                assert!(l.contains("\"success\":true"), "{l}");
+            }
+        };
+        let idx = dir.join("index").join("0.idx");
+        let epoch = || read_header(&idx).expect("snapshot").epoch;
+        let age_file = |by: Duration| {
+            let f = std::fs::File::options().write(true).open(&idx).expect("snapshot file");
+            f.set_modified(SystemTime::now() - by).expect("mtime");
+        };
+        let (hour, min) = (Duration::from_secs(3600), Duration::from_secs(60));
+        let canonical = |m: &CollectionManager| {
+            let c = m.get("c").expect("collection");
+            (c.num_documents(), c.index().canonical())
+        };
+        let live = {
+            let m = open();
+            m.create(json!({"name": "c", "fields": [
+                {"name": "title", "type": "string"},
+                {"name": "n", "type": "int32", "facet": true}]}))
+                .expect("create");
+            // A collection with no snapshot yet gets one at the first check after a change.
+            import(&m, 0, 200);
+            m.snapshot_if_needed(hour);
+            assert_eq!(epoch(), 1);
+            import(&m, 150, 230);
+            // Within the interval: no snapshot.
+            m.snapshot_if_needed(hour);
+            assert_eq!((epoch(), m.get("c").expect("collection").changes_since_snapshot()), (1, 80));
+            canonical(&m)
+            // A crash (SIGKILL before the shutdown snapshot is written).
+        };
+        // The snapshot was written 59 minutes before the restart: the restart replays the 80 changes, and the
+        // first check after it does not snapshot.
+        age_file(59 * min);
+        {
+            let m = open();
+            assert_eq!(canonical(&m), live);
+            let c = m.get("c").expect("collection");
+            assert_eq!(c.changes_since_snapshot(), 80);
+            assert!(c.snapshot_age().expect("age") >= 59 * min);
+            m.snapshot_if_needed(hour);
+            assert_eq!(epoch(), 1);
+            import(&m, 300, 310);
+        }
+        // Two minutes later (the snapshot now 61 minutes old): the next restart replays both restarts' changes,
+        // and the first check snapshots them.
+        age_file(61 * min);
+        {
+            let m = open();
+            let c = m.get("c").expect("collection");
+            assert_eq!(c.changes_since_snapshot(), 90);
+            m.snapshot_if_needed(hour);
+            assert_eq!((epoch(), c.changes_since_snapshot()), (2, 0));
+            assert!(c.snapshot_age().expect("age") < min);
+            import(&m, 400, 405);
+        }
+        // So the restart after that replays only what changed since.
+        let m = open();
+        assert_eq!(m.get("c").expect("collection").changes_since_snapshot(), 5);
+        assert_eq!(m.get("c").expect("collection").num_documents(), 230 + 10 + 5);
+        drop(m);
         std::fs::remove_dir_all(&dir).expect("cleanup");
     }
 

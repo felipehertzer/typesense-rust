@@ -2710,6 +2710,11 @@ impl Collection {
         self.snap.lock().expect("snapshot state").changes
     }
 
+    /// How long ago the index snapshot the index goes on from was cut; None when it has none.
+    pub fn snapshot_age(&self) -> Option<std::time::Duration> {
+        self.snap.lock().expect("snapshot state").age()
+    }
+
     /// Holds this collection's writes while the guard lives; searches go on. An index snapshot being written goes
     /// on too (it takes the write lock only to cut and to finish): `pause_snapshots` first to hold those.
     pub(crate) fn pause_writes(&self) -> std::sync::MutexGuard<'_, ()> {
@@ -2823,6 +2828,7 @@ impl Collection {
                 epoch: header.epoch,
                 base_next_seq: header.next_seq,
                 pre_imaged: RoaringBitmap::new(),
+                taken: std::time::SystemTime::now(),
             });
             (ix, header, snap.changes)
         };
@@ -2862,6 +2868,7 @@ impl Collection {
                 base_next_seq: w.base_next_seq,
                 pre_imaged: w.pre_imaged,
                 changes,
+                taken: Some(w.taken),
                 window: None,
             };
         }
@@ -2947,11 +2954,14 @@ impl Collection {
         self.num_documents.store(n, Ordering::Relaxed);
         Self::log_unindexed(&state.schema.name, &failed);
         self.set_unindexed(unindexed);
+        // The snapshot's age goes on from when its file was written: the changes replayed now (and those of earlier
+        // restarts) are in the next snapshot once the interval since it passed, not an interval after this start.
         *self.snap.lock().expect("snapshot state") = SnapshotState {
             epoch: header.epoch,
             base_next_seq: header.next_seq,
             pre_imaged,
             changes: replayed,
+            taken: std::fs::metadata(path).and_then(|m| m.modified()).ok(),
             window: None,
         };
         // Pre-images of any other epoch are stale.

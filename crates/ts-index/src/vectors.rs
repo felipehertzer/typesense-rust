@@ -656,6 +656,29 @@ pub struct VectorField {
     pub m: usize,
     pub ef_construction: usize,
     inner: std::sync::RwLock<Inner>,
+    /// Taken before the write lock, and by `save` throughout (an index snapshot: seconds at millions of vectors): a
+    /// write that comes meanwhile waits here rather than queued on `inner`, which lets no reader in while a writer
+    /// waits, so it would hold every search back until the save was done.
+    writers: std::sync::Mutex<()>,
+}
+
+/// The field's write lock, with its writers' gate held (released after it).
+struct Writing<'a> {
+    inner: std::sync::RwLockWriteGuard<'a, Inner>,
+    _gate: std::sync::MutexGuard<'a, ()>,
+}
+
+impl std::ops::Deref for Writing<'_> {
+    type Target = Inner;
+    fn deref(&self) -> &Inner {
+        &self.inner
+    }
+}
+
+impl std::ops::DerefMut for Writing<'_> {
+    fn deref_mut(&mut self) -> &mut Inner {
+        &mut self.inner
+    }
 }
 
 impl std::fmt::Debug for VectorField {
@@ -677,6 +700,7 @@ impl VectorField {
             m: i.m,
             ef_construction: i.ef_construction,
             inner: std::sync::RwLock::new(i),
+            writers: std::sync::Mutex::new(()),
         }
     }
 
@@ -684,8 +708,9 @@ impl VectorField {
         self.inner.read().expect("vector field")
     }
 
-    fn w(&self) -> std::sync::RwLockWriteGuard<'_, Inner> {
-        self.inner.write().expect("vector field")
+    fn w(&self) -> Writing<'_> {
+        let gate = self.writers.lock().expect("vector field writers");
+        Writing { inner: self.inner.write().expect("vector field"), _gate: gate }
     }
 
     /// From now until `build`, vectors are written to the file (or memory) instead of kept pending.
@@ -771,7 +796,9 @@ impl VectorField {
         self.r().sync()
     }
 
+    /// Writes wait until it is done (`writers`); searches go on.
     pub fn save(&self, w: &mut dyn std::io::Write) -> std::io::Result<()> {
+        let _writers = self.writers.lock().expect("vector field writers");
         self.r().save(w)
     }
 
@@ -783,6 +810,53 @@ impl VectorField {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An index snapshot saves the field under its read lock, for seconds at millions of vectors. A write arriving
+    /// meanwhile waits for the save, but the searches after it must not wait behind that write: queued on the lock
+    /// (which lets no reader in while a writer waits), it held every search of the field back until the save was done.
+    #[test]
+    fn searches_go_on_while_a_save_holds_a_write_back() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::{Arc, Barrier};
+        struct Slow(Option<Arc<Barrier>>);
+        impl std::io::Write for Slow {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                if let Some(started) = self.0.take() {
+                    started.wait();
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                }
+                Ok(b.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let f = Arc::new(VectorField::new(3, true, 16, 200, None));
+        for i in 0..50u8 {
+            f.upsert(u32::from(i), &[f32::from(i), 1.0, 0.5]);
+        }
+        f.build();
+        let (started, saving) = (Arc::new(Barrier::new(2)), Arc::new(AtomicBool::new(true)));
+        let save = {
+            let (f, started, saving) = (f.clone(), started.clone(), saving.clone());
+            std::thread::spawn(move || {
+                f.save(&mut Slow(Some(started))).expect("save");
+                saving.store(false, Ordering::SeqCst);
+            })
+        };
+        started.wait();
+        let write = {
+            let f = f.clone();
+            std::thread::spawn(move || f.upsert(60, &[60.0, 1.0, 0.5]))
+        };
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let q = f.prepare_query(&[10.0, 1.0, 0.5]);
+        assert_eq!(f.search(&q, 1, 10, &|_| true).len(), 1);
+        assert!(saving.load(Ordering::SeqCst), "the search waited for the save");
+        save.join().expect("save thread");
+        write.join().expect("write thread");
+        assert!(f.get(60).is_some());
+    }
 
     #[test]
     fn pending_then_built_search() {

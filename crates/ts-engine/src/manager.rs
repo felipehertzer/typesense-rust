@@ -87,13 +87,22 @@ pub enum SnapshotError {
     Failed(String),
 }
 
-/// Changes after which a collection's index is snapshotted again: at least 20,000, else 2% of its documents
-/// (a restart then replays at most that many).
+/// Changes after which a collection's index is snapshotted again, whatever its size: a restart replays at most about
+/// that many (plus a minute's writes), and searches wait for the replay. A share of the documents (2%) let a 9M-document
+/// collection go to 180,000 changes: 122 s of replay at 0.7 ms a change.
+const SNAPSHOT_CHANGES: u64 = 20_000;
+
 /// Heap bytes of sealed segments not in files that start an index snapshot (which writes them out and maps them).
 const UNFILED_SNAPSHOT_BYTES: usize = 256 << 20;
 
-fn snapshot_threshold(num_documents: u64) -> u64 {
-    (num_documents / 50).max(20_000)
+/// Whether a collection's index is due a snapshot: something changed since its last one (`changes`, `age` since it
+/// was cut, None without one) and either `interval` passed (v31 `snapshot-interval-seconds`: its raft snapshot timer,
+/// raft_server.cpp:1261, bounds a restart's log replay to that), it has none yet, or the changes reached
+/// `SNAPSHOT_CHANGES`; or merges left `unfiled` bytes of sealed segments in the heap (a background merge's output
+/// stays there until a snapshot writes it, changes or not).
+fn snapshot_due(changes: u64, age: Option<std::time::Duration>, unfiled: usize, interval: std::time::Duration) -> bool {
+    unfiled >= UNFILED_SNAPSHOT_BYTES
+        || changes > 0 && (changes >= SNAPSHOT_CHANGES || age.is_none_or(|a| a >= interval))
 }
 
 struct Ctx<'a>(&'a CollectionManager);
@@ -1108,14 +1117,10 @@ impl CollectionManager {
         any
     }
 
-    /// Snapshots the collections changed enough since their last snapshot.
-    pub fn snapshot_if_needed(&self) {
+    /// Snapshots the collections due one (`snapshot_due`), `interval` being `snapshot-interval-seconds`.
+    pub fn snapshot_if_needed(&self, interval: std::time::Duration) {
         for c in self.list() {
-            // Also once merges left enough sealed segments in the heap: a background merge's output stays there until
-            // a snapshot writes it, and once writes stop the changes never pass the threshold.
-            if c.changes_since_snapshot() >= snapshot_threshold(c.num_documents())
-                || c.index().unfiled_segment_bytes() >= UNFILED_SNAPSHOT_BYTES
-            {
+            if snapshot_due(c.changes_since_snapshot(), c.snapshot_age(), c.index().unfiled_segment_bytes(), interval) {
                 self.snapshot_collection(&c);
             }
         }
@@ -1751,6 +1756,30 @@ mod tests {
     use super::*;
     use crate::{ImportOptions, IndexOperation};
     use serde_json::json;
+
+    /// earth's restart of 2026-12-08: news_articles at 9,015,277 documents had 173,609 changes since its snapshot,
+    /// under the 2% (180,305) that started one, and the hourly timer did not exist: due on both counts now.
+    #[test]
+    fn an_index_is_snapshotted_an_interval_after_its_last_snapshot_or_after_a_fixed_count_of_changes() {
+        let (min, hour) = (std::time::Duration::from_secs(60), std::time::Duration::from_secs(3600));
+        assert!(snapshot_due(173_609, Some(30 * hour), 0, hour));
+        assert!(snapshot_due(173_609, Some(10 * min), 0, hour));
+        // The interval since the last snapshot.
+        assert!(snapshot_due(1, Some(hour), 0, hour));
+        assert!(!snapshot_due(1, Some(59 * min), 0, hour));
+        assert!(!snapshot_due(0, Some(30 * hour), 0, hour));
+        // A fixed count, whatever the collection's size: a burst (the nightly delete of old articles) is in the next
+        // minute's snapshot.
+        assert!(snapshot_due(SNAPSHOT_CHANGES, Some(min), 0, hour));
+        assert!(!snapshot_due(SNAPSHOT_CHANGES - 1, Some(min), 0, hour));
+        // No snapshot yet: the first change makes one (a restart would index the whole collection from the store).
+        assert!(snapshot_due(1, None, 0, hour));
+        assert!(!snapshot_due(0, None, 0, hour));
+        // `snapshot-interval-seconds` 0: every check that finds a change.
+        assert!(snapshot_due(1, Some(std::time::Duration::ZERO), 0, std::time::Duration::ZERO));
+        // Merged segments left in the heap, changes or not.
+        assert!(snapshot_due(0, Some(min), UNFILED_SNAPSHOT_BYTES, hour));
+    }
 
     #[test]
     fn a_server_starts_from_an_on_demand_snapshot_as_of_that_moment() {

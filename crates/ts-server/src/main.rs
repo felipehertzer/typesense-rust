@@ -242,10 +242,14 @@ fn run(cfg: config::Config) -> anyhow::Result<()> {
                 std::process::exit(1);
             }
             st.ready.store(true, Ordering::Release);
-            // Index snapshots: every minute, the collections changed enough since their last one.
+            // Index snapshots: checked every minute (as v31 checks its snapshot timer), for the collections changed
+            // `snapshot-interval-seconds` after their last one or changed a lot since.
+            let interval = std::time::Duration::from_secs(
+                u64::try_from(st.config.int("snapshot-interval-seconds")).unwrap_or(3600),
+            );
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(60));
-                st.manager.snapshot_if_needed();
+                st.manager.snapshot_if_needed(interval);
             }
         })?;
     }
