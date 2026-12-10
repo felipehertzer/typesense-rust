@@ -163,10 +163,11 @@ pub fn model_key(cfg: &Value, num_dims: usize) -> String {
     key
 }
 
-/// `OpenAIEmbedder::get_embedding_url_for_config` (a custom url's trailing `/` dropped before a path is added).
+/// `OpenAIEmbedder::get_embedding_url_for_config`, with a custom url's trailing `/`s dropped first (typesense#3214):
+/// `http://host/v1/` and `http://host/v1/embeddings/` both call `http://host/v1/embeddings`.
 fn openai_url(url: &str, path: &str) -> String {
     if url != OPENAI_URL {
-        let url = if url.contains("/v1/embeddings") { url } else { url.trim_end_matches('/') };
+        let url = url.trim_end_matches('/');
         if url.contains("/v1/embeddings") {
             url.to_string()
         } else if url.contains("/v1") {
@@ -895,6 +896,8 @@ mod tests {
         assert_eq!(openai_url("http://host/v1", "x"), "http://host/v1/embeddings");
         assert_eq!(openai_url("http://host/v1/", "x"), "http://host/v1/embeddings");
         assert_eq!(openai_url("http://host/v1/embeddings", "x"), "http://host/v1/embeddings");
+        assert_eq!(openai_url("http://host/v1/embeddings/", "x"), "http://host/v1/embeddings");
+        assert_eq!(openai_url("http://localhost:11434/", "x"), "http://localhost:11434/v1/embeddings");
     }
 
     #[test]

@@ -202,7 +202,7 @@ a body that does not parse. The differences fall into five groups.
   a follower, and could still read it without the write.
 - *Reported upstream.* The bugs in these Typesense issues and pull requests are fixed here: #1815, #2145, #2351,
   #2434, #2518, #2594, #2653, #2672, #2699, #2803, #2828, #2852, #2877, #2936, #2947, #2991, #3004, #3026, #3037,
-  #3066, #3104, #3107, #3118, #3122, #3123, #3128, #3129, #3140, #3193, #3195, #3196, #3201 and #3210.
+  #3066, #3104, #3107, #3118, #3122, #3123, #3128, #3129, #3140, #3193, #3195, #3196, #3201, #3210 and #3214.
 
 **Not in Typesense.**
 
